@@ -25,18 +25,31 @@ export async function POST(request: Request) {
     channelRaw === "Instagram" || channelRaw === "Facebook" ? channelRaw : "WhatsApp";
 
   const orgRef = ctx.db.collection("organizations").doc(ctx.orgId);
-  const [orgSnap, rulesSnap] = await Promise.all([
+  const [orgSnap, rulesSnap, catalogSnap, docsSnap, memSnap] = await Promise.all([
     orgRef.get(),
     orgRef.collection("automationRules").limit(10).get(),
+    orgRef.collection("catalog").limit(30).get(),
+    orgRef.collection("knowledgeDocs").limit(10).get(),
+    orgRef.collection("knowledgeMemory").limit(15).get(),
   ]);
 
   const businessName = String(orgSnap.data()?.name ?? "Social by Aispace");
   const ruleSummary = rulesSnap.docs.map((d) => String(d.data().name ?? "")).filter(Boolean);
+  const catalogSummary = catalogSnap.docs.map((d) => {
+    const data = d.data();
+    return `${String(data.name ?? "")} — ₹${Number(data.price ?? 0).toLocaleString("en-IN")} (${String(data.stock ?? "in_stock").replace("_", " ")})`;
+  });
+  const knowledgeTexts = [
+    ...docsSnap.docs.map((d) => `${String(d.data().title ?? "")}: ${String(d.data().content ?? "")}`),
+    ...memSnap.docs.map((m) => `Memory fact: ${String(m.data().fact ?? "")}`),
+  ].filter(Boolean);
 
   const result = await generateGroundedCustomerReply({
     businessName,
     channel,
     customerMessage,
+    knowledgeTexts,
+    catalogSummary,
     ruleSummary,
   });
 

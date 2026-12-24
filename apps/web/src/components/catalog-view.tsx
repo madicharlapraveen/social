@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { ImagePlus, Package, Search, Trash2, Upload, X } from "lucide-react";
+import { getFirebaseAuth } from "@/lib/firebase-client";
 
 type StockStatus = "in_stock" | "low_stock" | "out_of_stock";
 
@@ -39,6 +40,26 @@ export function CatalogView() {
   const photoInputRef = useRef<HTMLInputElement>(null);
   const csvInputRef = useRef<HTMLInputElement>(null);
 
+  const loadProducts = useCallback(async () => {
+    try {
+      const user = getFirebaseAuth()?.currentUser;
+      if (!user) return;
+      const token = await user.getIdToken();
+      const res = await fetch("/api/catalog", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) return;
+      const data = (await res.json()) as { products?: CatalogProduct[] };
+      if (data.products) setProducts(data.products);
+    } catch {
+      // Keep local view functional
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadProducts();
+  }, [loadProducts]);
+
   const categories = useMemo(() => {
     const set = new Set<string>();
     for (const p of products) {
@@ -61,27 +82,49 @@ export function CatalogView() {
     });
   }, [products, search, categoryFilter, stockFilter]);
 
-  function handleAddProduct(e: FormEvent) {
+  async function handleAddProduct(e: FormEvent) {
     e.preventDefault();
     const cleanName = name.trim();
     if (!cleanName) return;
 
-    const item: CatalogProduct = {
-      id: `prod-${Date.now()}`,
+    const payload = {
       name: cleanName,
       sku: sku.trim() || `SKU-${String(products.length + 1).padStart(3, "0")}`,
       category: category.trim() || "General",
       price: Number(price) || 0,
       stock,
     };
-    setProducts((prev) => [item, ...prev]);
+
+    const user = getFirebaseAuth()?.currentUser;
+    if (user) {
+      const token = await user.getIdToken();
+      const res = await fetch("/api/catalog", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { products?: CatalogProduct[] };
+        if (data.products?.[0]) {
+          setProducts((prev) => [data.products![0], ...prev]);
+          setNotice(`Saved "${data.products[0].name}" to Firestore.`);
+        }
+      }
+    } else {
+      const item: CatalogProduct = { id: `prod-${Date.now()}`, ...payload };
+      setProducts((prev) => [item, ...prev]);
+      setNotice(`Added "${item.name}" locally (sign in to persist to Firestore).`);
+    }
+
     setName("");
     setSku("");
     setCategory("");
     setPrice("");
     setStock("in_stock");
     setModalOpen(false);
-    setNotice(`Added "${item.name}" to your catalog (local preview state).`);
   }
 
   function handleUploadPhotos(e: ChangeEvent<HTMLInputElement>) {
@@ -302,9 +345,18 @@ export function CatalogView() {
                       <button
                         type="button"
                         aria-label={`Delete ${item.name}`}
-                        onClick={() =>
-                          setProducts((prev) => prev.filter((p) => p.id !== item.id))
-                        }
+                        onClick={() => {
+                          setProducts((prev) => prev.filter((p) => p.id !== item.id));
+                          const user = getFirebaseAuth()?.currentUser;
+                          if (user && !item.id.startsWith("prod-") && !item.id.startsWith("csv-")) {
+                            void user.getIdToken().then((token) =>
+                              fetch(`/api/catalog?id=${encodeURIComponent(item.id)}`, {
+                                method: "DELETE",
+                                headers: { Authorization: `Bearer ${token}` },
+                              })
+                            );
+                          }
+                        }}
                         className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-red-50 hover:text-red-600"
                       >
                         <Trash2 className="h-3.5 w-3.5" />

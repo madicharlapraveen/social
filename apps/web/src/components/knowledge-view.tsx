@@ -1,8 +1,9 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { BookOpen, FileText, Globe, Plus, Trash2, Upload } from "lucide-react";
 import type { BrandKit } from "@/lib/brand-kit-types";
+import { getFirebaseAuth } from "@/lib/firebase-client";
 
 interface KnowledgeDoc {
   id: string;
@@ -47,16 +48,98 @@ export function KnowledgeView({ brandName, brandKit, onUpdate }: KnowledgeViewPr
   const [newMemory, setNewMemory] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
 
-  function handleUploadDoc(file: File | null) {
+  const loadKnowledge = useCallback(async () => {
+    try {
+      const user = getFirebaseAuth()?.currentUser;
+      if (!user) return;
+      const token = await user.getIdToken();
+      const res = await fetch("/api/knowledge", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        documents?: Array<{ id: string; title: string; kind: string; passagesCount: number }>;
+        memory?: Array<{ id: string; fact: string }>;
+      };
+      if (data.documents && data.documents.length > 0) {
+        setDocs(
+          data.documents.map((d) => ({
+            id: d.id,
+            name: d.title,
+            kind: d.kind === "Website" ? "Website" : "Document",
+            passages: d.passagesCount || 1,
+          }))
+        );
+      }
+      if (data.memory && data.memory.length > 0) {
+        onUpdate({
+          ...brandKit,
+          approvedFacts: data.memory.map((m) => m.fact),
+        });
+      }
+    } catch {
+      // Keep local preview functional
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    void loadKnowledge();
+  }, [loadKnowledge]);
+
+  async function handleUploadDoc(file: File | null) {
     if (!file) return;
     const ext = file.name.split(".").pop()?.toLowerCase();
     const kind: KnowledgeDoc["kind"] =
       ext === "pdf" ? "PDF" : ext === "csv" ? "CSV" : "Document";
+
+    let textContent = file.name;
+    if (ext === "txt" || ext === "csv" || ext === "md") {
+      try {
+        textContent = await file.text();
+      } catch {
+        textContent = file.name;
+      }
+    }
+
+    const user = getFirebaseAuth()?.currentUser;
+    if (user) {
+      const token = await user.getIdToken();
+      const res = await fetch("/api/knowledge", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          title: file.name,
+          kind: "Document",
+          content: textContent,
+        }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          document: { id: string; title: string; passagesCount: number };
+        };
+        setDocs((prev) => [
+          {
+            id: data.document.id,
+            name: data.document.title,
+            kind,
+            passages: data.document.passagesCount || 1,
+          },
+          ...prev,
+        ]);
+        setNotice(`Saved "${file.name}" (${data.document.passagesCount} passages) to Firestore for Gemini AI.`);
+        return;
+      }
+    }
+
     setDocs((prev) => [
       { id: `doc-${Date.now()}`, name: file.name, kind, passages: 1 },
       ...prev,
     ]);
-    setNotice(`Added "${file.name}" locally. Cloud passage indexing activates once OpenAI + R2 keys are connected.`);
+    setNotice(`Added "${file.name}" locally (sign in to persist to Firestore).`);
   }
 
   function handleAddMedia() {
@@ -81,7 +164,7 @@ export function KnowledgeView({ brandName, brandKit, onUpdate }: KnowledgeViewPr
     setNotice(`Saved "${pendingFile.name}" in local preview.`);
   }
 
-  function handleAddFact() {
+  async function handleAddFact() {
     const clean = newMemory.trim();
     if (!clean) return;
     onUpdate({
@@ -89,6 +172,19 @@ export function KnowledgeView({ brandName, brandKit, onUpdate }: KnowledgeViewPr
       approvedFacts: [...brandKit.approvedFacts, clean],
     });
     setNewMemory("");
+
+    const user = getFirebaseAuth()?.currentUser;
+    if (user) {
+      const token = await user.getIdToken();
+      await fetch("/api/knowledge", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ entryType: "memory", fact: clean }),
+      });
+    }
   }
 
   return (

@@ -1,5 +1,12 @@
 import { NextResponse } from "next/server";
 import { MetaGraphAdapter } from "@social/providers";
+import { processInboundEvent } from "@/lib/inbound-processor";
+import { getAdminFirestore } from "@/lib/firebase-admin";
+import {
+  pickReplyVariant,
+  replyInstagramComment,
+  sendInstagramPrivateReply,
+} from "@/lib/meta-sender";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -47,6 +54,83 @@ export async function POST(request: Request) {
   }
 
   const events = adapter.normalizeWebhookPayload(parsed);
+  const defaultOrgId = process.env.DEFAULT_WEBHOOK_ORG_ID?.trim() || "org_default";
+  const db = getAdminFirestore();
+
+  let processedCount = 0;
+  let autoDmAttempted = 0;
+
+  for (const ev of events) {
+    if (ev.eventType !== "comment" && ev.eventType !== "message") continue;
+    const text = ev.textPreview?.trim() || "";
+    if (!text) continue;
+
+    try {
+      const res = await processInboundEvent({
+        organizationId: defaultOrgId,
+        channel: "instagram",
+        eventType: ev.eventType,
+        dedupeKey: ev.dedupeKey,
+        contactId: ev.accountId,
+        contactName: ev.accountId,
+        text,
+        sourceLabel: `${ev.provider} ${ev.eventType}`,
+        occurredAt: ev.occurredAt,
+      });
+      if (!res.deduplicated) processedCount += 1;
+
+      // Match active Instagram Comment-to-DM campaigns when a comment arrives
+      if (ev.eventType === "comment" && !res.deduplicated && db) {
+        const campsSnap = await db
+          .collection("organizations")
+          .doc(defaultOrgId)
+          .collection("igCampaigns")
+          .where("active", "==", true)
+          .limit(20)
+          .get();
+
+        const lower = text.toLowerCase();
+        const matched = campsSnap.docs
+          .map((d) => d.data())
+          .find((c) => {
+            if (c.matchMode === "any_comment") return true;
+            const kws = Array.isArray(c.keywords) ? (c.keywords as string[]) : [];
+            if (c.matchMode === "exact") {
+              return kws.some((k) => lower === k.toLowerCase());
+            }
+            return kws.some((k) => lower.includes(k.toLowerCase()));
+          });
+
+        if (matched && matched.safetyMode === "controlled_auto") {
+          const igToken = process.env.INSTAGRAM_ACCESS_TOKEN?.trim();
+          const publicReply = pickReplyVariant(
+            Array.isArray(matched.publicReplyVariants)
+              ? (matched.publicReplyVariants as string[])
+              : [],
+            "Sent details to your DM!"
+          );
+          if (igToken) {
+            autoDmAttempted += 1;
+            await Promise.allSettled([
+              replyInstagramComment({
+                commentId: ev.externalEventId,
+                accessToken: igToken,
+                text: publicReply,
+              }),
+              sendInstagramPrivateReply({
+                igUserId: ev.accountId,
+                commentId: ev.externalEventId,
+                accessToken: igToken,
+                text: String(matched.dmText ?? ""),
+              }),
+            ]);
+          }
+        }
+      }
+    } catch {
+      // Never fail webhook 200 on transient DB errors
+    }
+  }
 
   // Never log raw message text or secrets — only event type + dedupe key
   console.log(
@@ -54,6 +138,8 @@ export async function POST(request: Request) {
       level: "info",
       event: "meta.webhook.received",
       count: events.length,
+      processedCount,
+      autoDmAttempted,
       dedupeKeys: events.map((e) => e.dedupeKey),
       ts: new Date().toISOString(),
     })
@@ -62,6 +148,8 @@ export async function POST(request: Request) {
   return NextResponse.json({
     received: true,
     count: events.length,
+    processedCount,
+    autoDmAttempted,
     dedupeKeys: events.map((e) => e.dedupeKey),
   });
 }

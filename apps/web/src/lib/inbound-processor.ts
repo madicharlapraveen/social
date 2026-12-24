@@ -160,16 +160,29 @@ export async function processInboundEvent(event: InboundMessageEvent): Promise<I
         ? "pending_approval"
         : "open";
 
-  // 5. Generate AI reply draft (Gemini 2.5 Flash primary + OpenAI fallback) when allowed
+  // 5. Generate AI reply draft (Gemini 3.5 Flash Lite + OpenAI fallback) grounded in Catalog & Knowledge
   let draftReply: string | null = null;
   let aiProvider = "local_template";
   if (evaluation.action === "draft_reply" || evaluation.action === "send_auto_reply") {
-    const orgSnap = await orgRef.get();
+    const [orgSnap, catalogSnap, docsSnap] = await Promise.all([
+      orgRef.get(),
+      orgRef.collection("catalog").limit(25).get(),
+      orgRef.collection("knowledgeDocs").limit(8).get(),
+    ]);
     const businessName = String(orgSnap.data()?.name ?? "Social by Aispace");
+    const catalogSummary = catalogSnap.docs.map((d) => {
+      const data = d.data();
+      return `${String(data.name ?? "")} — ₹${Number(data.price ?? 0).toLocaleString("en-IN")} (${String(data.stock ?? "in_stock").replace("_", " ")})`;
+    });
+    const knowledgeTexts = docsSnap.docs.map(
+      (d) => `${String(d.data().title ?? "")}: ${String(d.data().content ?? "")}`
+    );
     const aiResult = await generateGroundedCustomerReply({
       businessName,
       channel: event.channel === "whatsapp" ? "WhatsApp" : "Instagram",
       customerMessage: event.text,
+      knowledgeTexts,
+      catalogSummary,
       ruleSummary: [DEFAULT_FALLBACK_RULE.name],
     });
     draftReply = aiResult.usedLlm
