@@ -1,0 +1,13 @@
+node_modules
+.next
+dist
+out
+.env
+.env.local
+.env.*.local
+*.log
+.DS_Store
+coverage
+.turbo
+wacrm-main/
+auto-dm-main/

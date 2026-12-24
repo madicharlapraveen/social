@@ -1,0 +1,66 @@
+# Firebase App Hosting configuration for Social by Aispace
+runConfig:
+  cpu: 1
+  memoryMiB: 1024
+  minInstances: 0
+  maxInstances: 20
+  concurrency: 80
+
+env:
+  - variable: NEXT_PUBLIC_APP_NAME
+    value: "Social by Aispace"
+    availability:
+      - BUILD
+      - RUNTIME
+  - variable: NEXT_PUBLIC_APP_URL
+    value: "https://social.aispace.co.in"
+    availability:
+      - BUILD
+      - RUNTIME
+  - variable: NEXT_PUBLIC_FIREBASE_API_KEY
+    value: "AIzaSyDxfxnbi0qaEYHMSe7SVZbVb7HAeTmcC_E"
+    availability:
+      - BUILD
+      - RUNTIME
+  - variable: NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN
+    value: "social-8fb3d.firebaseapp.com"
+    availability:
+      - BUILD
+      - RUNTIME
+  - variable: NEXT_PUBLIC_FIREBASE_PROJECT_ID
+    value: "social-8fb3d"
+    availability:
+      - BUILD
+      - RUNTIME
+  - variable: NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET
+    value: "social-8fb3d.firebasestorage.app"
+    availability:
+      - BUILD
+      - RUNTIME
+  - variable: NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID
+    value: "134062686263"
+    availability:
+      - BUILD
+      - RUNTIME
+  - variable: NEXT_PUBLIC_FIREBASE_APP_ID
+    value: "1:134062686263:web:78b19f047218533447ffb2"
+    availability:
+      - BUILD
+      - RUNTIME
+  - variable: NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID
+    value: "G-8GRKGNYVDD"
+    availability:
+      - BUILD
+      - RUNTIME
+  - variable: META_GRAPH_API_VERSION
+    value: "v27.0"
+    availability:
+      - RUNTIME
+  - variable: GEMINI_MODEL
+    value: "gemini-3.5-flash-lite"
+    availability:
+      - RUNTIME
+  - variable: SUPERADMIN_EMAILS
+    value: "madicharlapraveen@gmail.com"
+    availability:
+      - RUNTIME

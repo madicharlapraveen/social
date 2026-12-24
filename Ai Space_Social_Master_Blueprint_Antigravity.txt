@@ -1,0 +1,1527 @@
+# SOCIAL BY AI SPACE
+## COMPLETE SAAS ARCHITECTURE, FOUR DASHBOARDS, DIGITAL MARKETER WORKSPACE & END-TO-END FUNCTIONALITY
+
+You are working on my existing **Social by Ai Space** SaaS application.
+
+Product: Social by Ai Space  
+Parent Company: Ai Space  
+Product Type: AI-powered Social Media Management, Content Creation, Publishing, Client Management and Marketing Automation SaaS.
+
+Primary technology: **Existing Next.js + Firebase project.**
+
+Your responsibility is to inspect, plan, implement, connect and test the entire application as a functional multi-tenant SaaS product.
+
+This is not a static dashboard design project. Every implemented feature must have a real workflow, correct database operations, permission checks, loading states, error handling and meaningful results.
+
+---
+
+# PART 1 — FIRST AUDIT THE EXISTING PROJECT
+
+Before modifying anything, inspect the complete existing project.
+
+Inspect:
+
+- Next.js version and App Router structure.
+- Existing frontend components and design system.
+- Firebase project configuration.
+- Firebase Authentication.
+- Cloud Firestore collections and documents.
+- Firebase Storage.
+- Cloud Functions, if configured.
+- Existing authentication and user profiles.
+- Existing dashboards and routes.
+- Existing roles and permissions.
+- Existing social media integrations.
+- Existing API routes and server actions.
+- Existing publishing and scheduling functionality.
+- Existing environment variables.
+- Existing working features and incomplete features.
+
+Create an audit report:
+
+1. What currently works.
+2. What partially works.
+3. What is broken.
+4. What is missing.
+5. What can be reused.
+6. What needs modification.
+7. Security risks.
+8. Firebase configuration requirements.
+
+CRITICAL:
+
+- Do not rebuild the application from scratch.
+- Do not delete working functionality.
+- Do not replace Firebase with Supabase.
+- Do not create a second authentication system.
+- Do not create duplicate databases or user accounts.
+- Do not redesign unrelated working pages unnecessarily.
+- Make controlled changes and verify them.
+- Never claim a feature is complete when it is only a UI mockup.
+
+---
+
+# PART 2 — COMPLETE DASHBOARD ARCHITECTURE
+
+Build four role-specific dashboard experiences using one authentication system and one shared Firebase backend.
+
+## DASHBOARD 1: SUPER ADMIN
+
+Route: `/superadmin`
+
+Purpose: Platform owner dashboard for Ai Space.
+
+Super Admin controls the complete SaaS platform.
+
+Pages:
+
+- Dashboard Overview
+- Organizations
+- Business Accounts
+- Agency Accounts
+- Digital Marketer Accounts
+- Users
+- Subscription Plans
+- Subscriptions
+- Payments
+- Invoices
+- Platform Usage
+- AI Usage and Credits
+- Storage Usage
+- Social Integrations
+- Global Content Templates
+- Support Tickets
+- System Health
+- Publishing Job Monitoring
+- Failed Jobs
+- Audit Logs
+- Platform Settings
+
+Super Admin capabilities:
+
+- View total registered organizations.
+- View business and agency accounts.
+- View active and suspended subscriptions.
+- Create and modify subscription plans.
+- View payment and invoice records.
+- Monitor AI usage and platform costs.
+- Monitor storage usage.
+- Monitor publishing failures.
+- Suspend or reactivate organizations with a recorded reason.
+- Manage global templates.
+- View platform-level audit logs.
+- Configure platform-wide limits.
+- Monitor integrations and background jobs.
+
+Security:
+
+- Super Admin is a platform-level role, not an ordinary organization role.
+- Protect privileged accounts.
+- Require MFA where supported.
+- Log all sensitive administrative operations.
+- Never expose Firebase Admin credentials or service account secrets in the browser.
+- Do not provide unrestricted access to customer social credentials or private conversations by default.
+
+## DASHBOARD 2: BUSINESS / AGENCY ADMIN
+
+Route: `/admin`
+
+Purpose: Main customer administration dashboard.
+
+Support two organization types.
+
+### A. BUSINESS ORGANIZATION
+
+A business can manage:
+
+- Its own business profile.
+- Multiple brands or business locations.
+- Social media accounts.
+- Content.
+- Publishing calendar.
+- Media.
+- Inbox.
+- Leads.
+- Analytics.
+- Staff.
+- Approvals.
+- Subscription and billing.
+
+Example:
+
+A hospital may have separate brands or departments. Its Admin can manage authorized social accounts and assign staff to them.
+
+### B. AGENCY ORGANIZATION
+
+An agency can manage:
+
+- Multiple client businesses.
+- Multiple brands for each client.
+- Multiple social accounts for each brand.
+- Digital marketers.
+- Designers.
+- Content creators.
+- Publishers.
+- Inbox agents.
+- Client reviewers.
+- Client approval workflows.
+- Client reports.
+- Agency subscriptions and usage.
+
+Example:
+
+An agency manages:
+
+- Client A: Hospital
+- Client B: Dental Clinic
+- Client C: Restaurant
+- Client D: Real Estate
+- Client E: Gym
+
+Each client must have separate workspaces, assets, social accounts, permissions and reports.
+
+Agency Admin pages:
+
+- Dashboard
+- Clients
+- Brands
+- Social Accounts
+- Team
+- Digital Marketers
+- Content Studio
+- Design Studio
+- Video Studio
+- Planner
+- Media Library
+- Publishing
+- Inbox
+- Automations
+- CRM and Leads
+- Analytics
+- Approvals
+- Reports
+- Billing
+- Settings
+
+Agency Admin permissions:
+
+- Create and manage clients.
+- Add and remove employees.
+- Invite Digital Marketers.
+- Assign multiple clients to a Digital Marketer.
+- Assign designers and other staff.
+- Set client-specific permissions.
+- Connect social accounts with client authorization.
+- Review and approve content.
+- View client-level and agency-level analytics.
+- Configure approval workflows.
+- Manage agency billing.
+
+Agency Admin must have visibility across its own agency's authorized client workspaces, but not another agency's data.
+
+## DASHBOARD 3: DIGITAL MARKETER WORKSPACE
+
+Route: `/marketer`
+
+This is a dedicated dashboard for digital marketers who manage multiple client businesses.
+
+This is one of the most important features of the product.
+
+A Digital Marketer logs in once and manages all assigned clients from a single account.
+
+Do not force the marketer to create a separate login for every client.
+
+### Digital Marketer Dashboard Overview
+
+Display:
+
+- Total assigned clients.
+- Total connected social accounts.
+- Posts scheduled today.
+- Posts scheduled this week.
+- Posts awaiting approval.
+- Published posts.
+- Failed posts.
+- Unread comments and messages.
+- Pending client tasks.
+- Recent client activity.
+- Upcoming publishing calendar.
+
+### Client Workspace Switcher
+
+Create a prominent client switcher.
+
+Example:
+
+- City Hospital
+- ABC Dental Clinic
+- Kiko Sports
+- XYZ Restaurant
+- Prime Properties
+
+The marketer can select one client and enter that client's workspace.
+
+When a client is selected, all relevant modules must automatically use that client's authorized data.
+
+Show the currently selected client clearly in the interface.
+
+Provide:
+
+- All Assigned Clients view.
+- Individual Client view.
+- Search clients.
+- Filter by status.
+- Favorite clients.
+- Recently accessed clients.
+
+### Digital Marketer Pages
+
+- `/marketer/dashboard`
+- `/marketer/clients`
+- `/marketer/social-accounts`
+- `/marketer/content-studio`
+- `/marketer/design-studio`
+- `/marketer/video-studio`
+- `/marketer/media-library`
+- `/marketer/planner`
+- `/marketer/publishing`
+- `/marketer/inbox`
+- `/marketer/automations`
+- `/marketer/leads`
+- `/marketer/analytics`
+- `/marketer/approvals`
+- `/marketer/tasks`
+- `/marketer/reports`
+- `/marketer/notifications`
+- `/marketer/profile`
+
+### Digital Marketer Permissions
+
+A Digital Marketer can, depending on permissions:
+
+- View assigned clients.
+- Switch between assigned client workspaces.
+- Connect social accounts when explicitly authorized.
+- Create captions and hashtags.
+- Generate content ideas.
+- Create and edit posts.
+- Upload images and videos.
+- Design client-specific posters.
+- Create video content.
+- Schedule posts.
+- Submit content for approval.
+- Publish approved content.
+- Read and reply to authorized comments and messages.
+- Manage assigned leads.
+- View client analytics.
+- Generate client reports.
+- Manage permitted automations.
+
+A Digital Marketer cannot automatically:
+
+- View unassigned clients.
+- Access another agency's clients.
+- Modify agency subscription plans.
+- Change their own role.
+- Add themselves as an Agency Admin.
+- Access another client's social accounts.
+- Change billing information without permission.
+- Bypass client approval requirements.
+
+### Multiple Client Management
+
+A Digital Marketer must be able to work across several client workspaces without mixing their data.
+
+Example workflow:
+
+1. Marketer logs in.
+2. Dashboard shows all assigned clients.
+3. Marketer selects City Hospital.
+4. Content Studio loads City Hospital's brand information, social accounts and media.
+5. Marketer creates a hospital post.
+6. Marketer submits the post for approval.
+7. Hospital Client Admin receives a notification.
+8. Client approves or requests changes.
+9. Marketer schedules the approved post.
+10. Publishing worker publishes the content through the authorized social account.
+11. Publishing status and results appear in the correct client workspace.
+
+Repeat the same workflow for other assigned clients without creating separate accounts.
+
+### Cross-Client Overview
+
+Create a special overview page showing all assigned clients in one place.
+
+Example table:
+
+| Client | Pending Approval | Scheduled | Published | Failed |
+|---|---:|---:|---:|---:|
+| City Hospital | Real count | Real count | Real count | Real count |
+| ABC Dental | Real count | Real count | Real count | Real count |
+| XYZ Restaurant | Real count | Real count | Real count | Real count |
+
+All values must come from Firebase records.
+
+Allow filters:
+
+- Client
+- Date
+- Platform
+- Publishing status
+- Assigned marketer
+
+Do not show fake metrics.
+
+## DASHBOARD 4: USER / STAFF / CLIENT PANEL
+
+Route: `/user`
+
+Purpose: A restricted workspace for employees and client reviewers.
+
+Support role-specific menus.
+
+### Content Creator
+
+- View assigned content tasks.
+- Create captions.
+- Generate hashtags.
+- Create content drafts.
+- Upload media.
+- Edit assigned posts.
+- Submit drafts for approval.
+- View feedback.
+
+### Designer
+
+- View design tasks.
+- Create posters.
+- Edit templates.
+- Upload assets.
+- Export designs.
+- Submit designs for approval.
+
+### Publisher
+
+- View approved content.
+- Schedule permitted posts.
+- Publish authorized posts.
+- Monitor publishing status.
+- Retry permitted failed jobs.
+
+### Inbox Agent
+
+- View assigned conversations.
+- Reply when permitted by the connected platform.
+- Assign conversations.
+- Add internal notes.
+- Use approved saved replies.
+
+### Analyst
+
+- View authorized analytics.
+- Compare performance.
+- Export reports.
+
+### Manager
+
+- View assigned clients.
+- Assign permitted tasks.
+- Review content.
+- Monitor team activity.
+- View authorized reports.
+
+### Client Reviewer
+
+A client can log in to review content for their own business.
+
+Client Reviewer can:
+
+- View submitted content.
+- Preview captions and designs.
+- Approve content.
+- Reject content.
+- Request changes.
+- Add feedback.
+- View their own publishing calendar.
+- View authorized reports.
+
+Client Reviewer cannot:
+
+- View another client's content.
+- Access agency billing.
+- Access agency internal settings.
+- Access other clients' private conversations.
+
+---
+
+# PART 3 — ONE LOGIN, ROLE-BASED ACCESS
+
+Use one Firebase Authentication system.
+
+After login, determine the user's authorized role and organization memberships securely.
+
+Suggested role redirection:
+
+- `super_admin` → `/superadmin/dashboard`
+- `business_admin` → `/admin/dashboard`
+- `agency_admin` → `/admin/dashboard`
+- `digital_marketer` → `/marketer/dashboard`
+- `manager` → `/user/dashboard`
+- `content_creator` → `/user/dashboard`
+- `designer` → `/user/dashboard`
+- `publisher` → `/user/dashboard`
+- `inbox_agent` → `/user/dashboard`
+- `analyst` → `/user/dashboard`
+- `client_reviewer` → `/user/dashboard`
+
+If a user has multiple organization memberships, show an authorized organization/workspace selector.
+
+Do not trust role, organization ID, brand ID or permissions received from browser input.
+
+Verify access on the server for every protected operation.
+
+---
+
+# PART 4 — ORGANIZATION, CLIENT AND TEAM RELATIONSHIPS
+
+Implement the following relationship:
+
+Platform
+→ Organization
+→ Agency or Business
+→ Clients
+→ Brands
+→ Social Accounts
+→ Content and Operations
+
+For agency organizations:
+
+Agency Admin
+→ Digital Marketers
+→ Assigned Clients
+→ Client Brands
+→ Social Accounts
+→ Content / Publishing / Inbox / Analytics
+
+For business organizations:
+
+Business Admin
+→ Staff
+→ Brands
+→ Social Accounts
+→ Content / Publishing / Inbox / Analytics
+
+A Digital Marketer may be assigned to multiple clients.
+
+A client may have multiple assigned marketers.
+
+A user may belong to multiple organizations.
+
+Use membership records instead of duplicating user accounts.
+
+### Team Assignment Workflow
+
+1. Agency Admin opens Team.
+2. Agency Admin invites a Digital Marketer using email.
+3. The invitee receives an invitation.
+4. Invitee signs in or creates an account using Firebase Authentication.
+5. The system creates an organization membership.
+6. Agency Admin assigns Client A, Client B and Client C.
+7. The system records client-level permissions.
+8. Marketer sees only assigned clients.
+9. Removing a client assignment immediately removes access after server-side verification.
+
+### Invitation Management
+
+Support:
+
+- Invite by email.
+- Invitation status.
+- Pending invitations.
+- Accepted invitations.
+- Expired invitations.
+- Revoke invitation.
+- Resend invitation.
+- Role selection.
+- Client assignment.
+
+Do not allow an invited user to choose or elevate their own role.
+
+---
+
+# PART 5 — CORE PRODUCT MODULES AND HOW THEY WORK
+
+All four dashboards should use shared underlying modules, with permissions controlling what each role can access.
+
+## 1. SOCIAL ACCOUNT MANAGEMENT
+
+Support social account connection through official platform APIs.
+
+Prioritize:
+
+- Instagram Professional accounts.
+- Facebook Pages.
+- LinkedIn.
+- YouTube.
+- Threads, where supported.
+
+Workflow:
+
+1. Admin or authorized marketer opens Social Accounts.
+2. Selects Connect Account.
+3. Completes the official OAuth authorization flow.
+4. Backend exchanges the authorization code.
+5. Backend securely stores encrypted tokens.
+6. System fetches available account information.
+7. System checks account type, scopes and permissions.
+8. System displays connection status and available capabilities.
+
+Implement token refresh, expiry handling and disconnect functionality.
+
+Never expose access tokens to frontend JavaScript or logs.
+
+### Platform Capability System
+
+Do not assume every platform supports every feature.
+
+Track capabilities independently:
+
+- Image publishing.
+- Video publishing.
+- Reel publishing.
+- Story publishing.
+- Comment reading.
+- Comment replies.
+- Message reading.
+- Message replies.
+- Analytics access.
+
+Use capability states:
+
+- available
+- permission_required
+- app_review_required
+- unsupported
+- temporary_error
+
+If auto-publishing is not supported, clearly provide a manual publishing fallback.
+
+Never show a successful publishing status unless the platform confirms success.
+
+## 2. AI CONTENT STUDIO
+
+Purpose: Generate and manage platform-specific content.
+
+Workflow:
+
+1. Select client.
+2. Select brand.
+3. Select social platform.
+4. Enter topic, offer or campaign.
+5. Select content type.
+6. Choose language and tone.
+7. Generate content.
+8. Edit the result.
+9. Save as draft.
+10. Submit for approval.
+
+Features:
+
+- Caption generator.
+- Hashtag generator.
+- CTA generator.
+- Content ideas.
+- Monthly content plans.
+- Platform-specific captions.
+- Reel scripts.
+- Video hooks.
+- Promotional copy.
+- Festival content.
+- Product descriptions.
+- Multiple caption variations.
+- Telugu, English and other supported languages.
+
+Use the client's saved brand information as context:
+
+- Brand name.
+- Industry.
+- Target audience.
+- Services.
+- Location.
+- Tone.
+- Contact details.
+- Brand guidelines.
+
+Do not invent client claims, offers, prices, testimonials, rankings or medical claims.
+
+For healthcare clients, use additional safeguards against unsupported medical promises.
+
+Store generated content in Firestore.
+
+AI usage must be metered per organization and user.
+
+## 3. DESIGN STUDIO
+
+Build a real editable poster editor.
+
+Use Fabric.js or Konva.js where suitable.
+
+Features:
+
+- Editable text.
+- Editable images.
+- Logo placement.
+- Background colors.
+- Shapes.
+- Layers.
+- Alignment.
+- Font controls.
+- Templates.
+- Image crop.
+- Resize.
+- Undo and redo.
+- Save designs.
+- Export PNG and JPG.
+
+Workflow:
+
+1. Select client and brand.
+2. Open Design Studio.
+3. Select a template or blank canvas.
+4. Add text, logo and images.
+5. Edit each element independently.
+6. Save the editable design.
+7. Export the finished design.
+8. Attach it to a social post.
+9. Submit for approval.
+
+Do not flatten the working design into one image until export.
+
+## 4. VIDEO STUDIO
+
+Build a video editing workspace.
+
+Features:
+
+- Video upload.
+- Preview.
+- Trim.
+- Crop.
+- Aspect ratio conversion.
+- Text overlays.
+- Logo overlays.
+- Subtitles.
+- Intro and outro.
+- Export.
+- Save final video to Media Library.
+
+Use server-side FFmpeg processing or a suitable managed video-processing service.
+
+Do not run heavy video processing in the browser or ordinary short-lived serverless requests.
+
+Show processing status:
+
+- uploaded
+- queued
+- processing
+- completed
+- failed
+
+Advanced AI video generation can be a later phase.
+
+## 5. MEDIA LIBRARY
+
+Each client and brand must have separated media.
+
+Features:
+
+- Image upload.
+- Video upload.
+- Folders.
+- Search.
+- Tags.
+- File previews.
+- File metadata.
+- Delete.
+- Download.
+- Usage information.
+
+Store binary files in Firebase Storage.
+
+Store file metadata in Firestore.
+
+Use organization and client-scoped Storage paths.
+
+## 6. CONTENT PLANNER AND CALENDAR
+
+Support:
+
+- Monthly view.
+- Weekly view.
+- Daily view.
+- Client filters.
+- Brand filters.
+- Platform filters.
+- Drafts.
+- Pending approvals.
+- Approved content.
+- Scheduled posts.
+- Published posts.
+- Failed posts.
+
+Workflow:
+
+1. Create content.
+2. Attach media.
+3. Select platform and social account.
+4. Select date and time.
+5. Save draft or submit for approval.
+6. On approval, allow scheduling.
+7. Create a publishing job.
+8. Execute through a trusted backend worker.
+9. Update status based on platform response.
+
+Use Asia/Kolkata for display and UTC timestamps in the database.
+
+## 7. PUBLISHING ENGINE
+
+This must be a reliable backend process.
+
+Do not use browser timers or frontend setTimeout to publish scheduled posts.
+
+Recommended architecture:
+
+- Firestore stores posts and job metadata.
+- Cloud Functions handle trusted backend operations and webhooks.
+- Cloud Tasks or another persistent queue/worker handles scheduled publishing and retries.
+
+Publishing workflow:
+
+1. User schedules an approved post.
+2. Server verifies organization membership.
+3. Server verifies client and social account access.
+4. Server checks approval status.
+5. Server validates media and platform requirements.
+6. Server creates a publishing job.
+7. Queue executes the job at the scheduled time.
+8. Worker calls the official social platform API.
+9. Platform response is recorded.
+10. Firestore post status is updated.
+11. Notifications are sent.
+
+Statuses:
+
+- draft
+- pending_approval
+- changes_requested
+- approved
+- scheduled
+- publishing
+- published
+- failed
+- cancelled
+
+Implement:
+
+- Idempotency.
+- Duplicate publishing protection.
+- Retry with backoff.
+- Token expiry detection.
+- Platform rate-limit handling.
+- Per-platform publishing results.
+- Failure logs.
+- Manual retry for authorized users.
+
+If one platform fails and another succeeds, retain separate statuses.
+
+## 8. APPROVAL WORKFLOW
+
+Allow client-specific approval settings.
+
+Example:
+
+Agency Admin enables mandatory client approval for City Hospital.
+
+Workflow:
+
+1. Digital Marketer creates a post.
+2. Marketer submits it.
+3. Post becomes pending approval.
+4. City Hospital Client Reviewer receives a notification.
+5. Reviewer opens the post.
+6. Reviewer previews media, caption and publishing time.
+7. Reviewer chooses Approve, Reject or Request Changes.
+8. System records reviewer, time and feedback.
+9. Marketer receives the result.
+10. Approved content can be scheduled according to permissions.
+
+Support:
+
+- Mandatory approval.
+- Optional approval.
+- Internal agency approval.
+- Client approval.
+- Multi-step approval.
+- Approval history.
+
+Never allow a pending or rejected post to publish.
+
+## 9. UNIFIED INBOX
+
+Build a shared inbox for supported social accounts.
+
+Features:
+
+- Comments.
+- Direct messages.
+- Conversation assignment.
+- Client filters.
+- Platform filters.
+- Unread status.
+- Priority.
+- Tags.
+- Internal notes.
+- Saved replies.
+- AI reply suggestions.
+- Conversation history.
+
+Workflow:
+
+1. Incoming message or comment arrives through an authorized webhook.
+2. Backend verifies the webhook.
+3. Conversation is associated with the correct organization, client and social account.
+4. Conversation appears in the correct inbox.
+5. Manager assigns it to an inbox agent.
+6. Agent reads and replies if the platform permits.
+7. Reply is sent through the official API.
+8. Backend records the result.
+9. Conversation status is updated.
+
+Do not assume every platform permits the same inbox capabilities.
+
+Respect messaging windows, platform policies and rate limits.
+
+## 10. AUTOMATION ENGINE
+
+Build configurable marketing automation.
+
+Examples:
+
+- Comment keyword detection.
+- Approved comment-to-DM workflows.
+- FAQ reply suggestions.
+- Lead capture.
+- Follow-up reminders.
+- Internal notifications.
+
+Workflow:
+
+1. Admin creates an automation.
+2. Selects client and social account.
+3. Defines trigger.
+4. Defines conditions.
+5. Defines action.
+6. Tests the workflow.
+7. Activates it.
+8. Backend receives eligible events.
+9. Automation checks permissions, eligibility and deduplication.
+10. Action executes only when permitted.
+11. Automation run is logged.
+
+Automation modes:
+
+- Off.
+- Suggest only.
+- Require approval.
+- Controlled automatic execution.
+
+Implement:
+
+- Duplicate-event protection.
+- Cooldown.
+- Opt-out handling.
+- Execution logs.
+- Failure handling.
+- Rate limits.
+
+Do not send unsolicited bulk DMs or bypass platform restrictions.
+
+## 11. CRM AND LEAD MANAGEMENT
+
+Each client must have a separate lead pipeline.
+
+Stages:
+
+- New.
+- Qualified.
+- Contacted.
+- Follow-up.
+- Converted.
+- Lost.
+
+Features:
+
+- Lead name.
+- Contact details.
+- Source.
+- Client association.
+- Assigned employee.
+- Notes.
+- Follow-up date.
+- Status.
+- Consent information.
+
+Allow marketers to manage only assigned client leads.
+
+## 12. ANALYTICS AND REPORTS
+
+Show real data only.
+
+Metrics may include:
+
+- Published posts.
+- Reach.
+- Impressions.
+- Engagement.
+- Likes.
+- Comments.
+- Shares.
+- Follower growth.
+- Video views.
+- Link clicks.
+- Platform-specific metrics.
+
+Only display metrics actually returned by the official APIs.
+
+Show unavailable metrics as unavailable, not zero.
+
+Provide:
+
+- Client-level reports.
+- Brand-level reports.
+- Platform comparisons.
+- Date-range filters.
+- PDF export.
+- CSV export.
+- Agency overview reports.
+
+---
+
+# PART 6 — FIREBASE DATABASE ARCHITECTURE
+
+Use the existing Firebase project.
+
+Recommended services:
+
+- Firebase Authentication.
+- Cloud Firestore.
+- Firebase Storage.
+- Cloud Functions.
+- Firebase App Check where suitable.
+- Cloud Tasks or persistent background workers for publishing and processing.
+
+Use Firebase Admin SDK only on trusted server environments.
+
+### Suggested Firestore Structure
+
+`users/{userId}`
+
+`platformAdmins/{userId}`
+
+`organizations/{organizationId}`
+
+`organizations/{organizationId}/members/{userId}`
+
+`organizations/{organizationId}/invitations/{invitationId}`
+
+`organizations/{organizationId}/clients/{clientId}`
+
+`organizations/{organizationId}/clients/{clientId}/members/{userId}`
+
+`organizations/{organizationId}/brands/{brandId}`
+
+`organizations/{organizationId}/socialAccounts/{accountId}`
+
+`organizations/{organizationId}/media/{mediaId}`
+
+`organizations/{organizationId}/posts/{postId}`
+
+`organizations/{organizationId}/approvals/{approvalId}`
+
+`organizations/{organizationId}/publishJobs/{jobId}`
+
+`organizations/{organizationId}/inboxThreads/{threadId}`
+
+`organizations/{organizationId}/automations/{automationId}`
+
+`organizations/{organizationId}/automationRuns/{runId}`
+
+`organizations/{organizationId}/leads/{leadId}`
+
+`organizations/{organizationId}/tasks/{taskId}`
+
+`organizations/{organizationId}/notifications/{notificationId}`
+
+`organizations/{organizationId}/subscriptions/{subscriptionId}`
+
+`organizations/{organizationId}/usageEvents/{eventId}`
+
+`auditLogs/{logId}`
+
+Adapt the structure to the existing project rather than blindly creating duplicate collections.
+
+### Important Relationship Fields
+
+Use consistent fields:
+
+- organizationId
+- clientId
+- brandId
+- createdBy
+- assignedTo
+- assignedMarketers
+- socialAccountId
+- platform
+- status
+- createdAt
+- updatedAt
+
+Do not store large arrays of all client records inside user documents.
+
+Use separate membership and assignment documents.
+
+Support pagination and indexed queries.
+
+Avoid unbounded arrays and unnecessary real-time listeners.
+
+Use aggregate documents or scheduled summaries for expensive dashboard metrics.
+
+### Firebase Security
+
+Use Firebase Authentication for identity.
+
+Use custom claims only for platform-level privileges such as `super_admin`, where appropriate.
+
+Store organization memberships, client assignments and granular permissions in Firestore.
+
+Create Firestore Security Rules and Storage Security Rules.
+
+IMPORTANT:
+
+Firebase Admin SDK bypasses Firestore Security Rules.
+
+Therefore, every privileged server-side function must independently verify:
+
+1. Authenticated user.
+2. Organization membership.
+3. Client assignment.
+4. Required permission.
+5. Target resource ownership.
+6. Resource status and business rules.
+
+Never rely only on frontend route protection.
+
+Never trust browser-submitted organizationId, clientId, brandId or role.
+
+Test that a marketer cannot access an unassigned client by manually changing a URL or API request.
+
+---
+
+# PART 7 — PERMISSION SYSTEM
+
+Build granular permissions rather than relying only on role names.
+
+Examples:
+
+- dashboard.view
+- clients.view
+- clients.manage
+- brands.view
+- brands.manage
+- social_accounts.view
+- social_accounts.connect
+- content.view
+- content.create
+- content.edit
+- content.delete
+- content.approve
+- content.publish
+- media.upload
+- media.delete
+- inbox.view
+- inbox.reply
+- inbox.assign
+- automation.manage
+- leads.view
+- leads.manage
+- analytics.view
+- analytics.export
+- reports.generate
+- tasks.manage
+- team.manage
+- billing.view
+- billing.manage
+- settings.manage
+
+Permissions must be scoped to the organization and, where relevant, client or brand.
+
+Example:
+
+A Digital Marketer can have `content.create`, `content.edit` and `analytics.view` for Client A but only `content.view` for Client B.
+
+Implement:
+
+- Role-based permissions.
+- Client-level assignments.
+- Brand-level access where needed.
+- Explicit permission overrides.
+- Revocation.
+- Permission audit history.
+
+The frontend should hide unavailable features, but the backend must enforce every permission independently.
+
+---
+
+# PART 8 — NOTIFICATIONS AND TASK MANAGEMENT
+
+Create an internal notification system.
+
+Notify the relevant users about:
+
+- New client assignment.
+- New task.
+- Content submitted for approval.
+- Content approved.
+- Content rejected.
+- Changes requested.
+- Post successfully published.
+- Publishing failed.
+- New assigned conversation.
+- New lead.
+- Social account disconnected.
+- Token expired.
+
+Support notification read/unread status.
+
+Create tasks with:
+
+- Title.
+- Description.
+- Client.
+- Brand.
+- Assigned user.
+- Due date.
+- Priority.
+- Status.
+- Attachments.
+
+Example:
+
+Agency Admin assigns a task to a Digital Marketer:
+
+"Create 5 Instagram posts for City Hospital for January."
+
+The marketer sees the task in their dashboard, creates the content and submits it for approval.
+
+---
+
+# PART 9 — USER INTERFACE AND EXPERIENCE
+
+Create a professional SaaS interface.
+
+Design direction:
+
+- Modern.
+- Clean.
+- Premium.
+- Consistent.
+- Responsive.
+- Easy for non-technical business owners.
+- Efficient for agencies managing many clients.
+
+Use a consistent design system across all dashboards.
+
+Provide:
+
+- Responsive sidebar.
+- Top navigation.
+- Workspace selector.
+- Client switcher.
+- Search.
+- Notifications.
+- Profile menu.
+- Breadcrumbs.
+- Data tables.
+- Filters.
+- Pagination.
+- Empty states.
+- Loading skeletons.
+- Error messages.
+- Confirmation dialogs.
+
+The Digital Marketer dashboard must make client switching extremely easy.
+
+Do not duplicate the entire application four times. Build shared components and permission-aware navigation.
+
+Do not use decorative charts or fake activity.
+
+Every metric must be connected to real data.
+
+---
+
+# PART 10 — SUBSCRIPTIONS AND USAGE
+
+Prepare the platform for subscription-based SaaS.
+
+Support:
+
+- Free trial.
+- Business plans.
+- Agency plans.
+- Monthly billing.
+- Annual billing.
+- User limits.
+- Client limits.
+- Social account limits.
+- AI generation credits.
+- Storage limits.
+- Video processing limits.
+
+Make plans configurable through Super Admin.
+
+Do not hardcode unverified pricing or claim payments have succeeded without gateway confirmation.
+
+Payment integration can use Razorpay when configured and approved.
+
+Track usage by organization.
+
+Prevent unauthorized usage beyond configured limits.
+
+Provide clear usage warnings.
+
+---
+
+# PART 11 — REQUIRED END-TO-END WORKFLOWS
+
+Implement and test these real workflows.
+
+### Workflow A: New Business Customer
+
+1. User signs up.
+2. Firebase Authentication creates the account.
+3. User creates a Business Organization.
+4. System assigns Business Admin membership.
+5. Admin creates a brand.
+6. Admin connects a social account.
+7. Admin creates content.
+8. Admin schedules or publishes according to platform capability.
+9. Analytics appear when data becomes available.
+
+### Workflow B: New Marketing Agency
+
+1. User signs up.
+2. User creates an Agency Organization.
+3. System assigns Agency Admin.
+4. Admin creates Client A and Client B.
+5. Admin invites a Digital Marketer.
+6. Marketer accepts the invitation.
+7. Admin assigns Client A and Client B.
+8. Marketer logs in.
+9. Both assigned clients appear in the marketer workspace.
+10. Marketer can switch between clients.
+11. Client data remains isolated.
+
+### Workflow C: Digital Marketer Creates Client Content
+
+1. Marketer opens dashboard.
+2. Selects Client A.
+3. Selects Client A's brand.
+4. Opens Content Studio.
+5. Generates caption and content ideas.
+6. Uploads media.
+7. Creates a post.
+8. Selects authorized social account.
+9. Saves draft.
+10. Submits for approval.
+11. Client reviewer receives notification.
+12. Reviewer approves or requests changes.
+13. Marketer schedules the approved post.
+14. Backend publishing worker executes it.
+15. Platform response updates publishing status.
+16. Client and marketer can see the result.
+
+### Workflow D: Digital Marketer Handles Multiple Clients
+
+1. Marketer opens All Clients.
+2. Selects Client A and checks pending posts.
+3. Selects Client B and creates a campaign.
+4. Selects Client C and responds to assigned comments.
+5. Returns to overview.
+6. Sees consolidated tasks and upcoming posts.
+7. Each action remains associated with the correct client.
+
+### Workflow E: Client Approval
+
+1. Marketer submits content.
+2. Client receives notification.
+3. Client reviews the content.
+4. Client approves, rejects or requests changes.
+5. System records the decision and feedback.
+6. Marketer receives notification.
+7. Only approved content can proceed to publishing.
+
+### Workflow F: Publishing Failure
+
+1. Scheduled job becomes due.
+2. Worker checks permissions and token status.
+3. Platform API returns an error.
+4. System records the error.
+5. Post becomes failed or retry-pending according to error type.
+6. Authorized user receives notification.
+7. User can reconnect the account or retry.
+8. A retry must not duplicate an already-published post.
+
+### Workflow G: Remove Marketer Access
+
+1. Agency Admin opens Team.
+2. Selects a Digital Marketer.
+3. Removes Client A assignment or organization membership.
+4. Server updates membership and assignment records.
+5. Access is denied immediately on subsequent server checks.
+6. Existing sessions cannot continue accessing revoked data.
+7. Action is recorded in audit logs.
+
+---
+
+# PART 12 — TESTING AND ACCEPTANCE CRITERIA
+
+Create automated tests for authentication, roles, permissions, client isolation and core workflows.
+
+Test these cases:
+
+1. Super Admin can access platform dashboard.
+2. Business Admin cannot access Super Admin.
+3. Agency Admin can manage its own clients.
+4. Digital Marketer can access assigned clients.
+5. Digital Marketer cannot access unassigned clients.
+6. Digital Marketer can switch between assigned clients.
+7. Client A data cannot appear in Client B workspace.
+8. Client Reviewer can approve only authorized content.
+9. Content Creator cannot publish without permission.
+10. Publisher cannot access billing without permission.
+11. Removed members lose access.
+12. Users cannot elevate their own roles.
+13. Browser-submitted IDs cannot bypass authorization.
+14. Publishing jobs are not duplicated.
+15. Failed jobs are handled correctly.
+16. Real metrics are displayed.
+17. Empty states work when there is no data.
+18. Existing working functionality remains intact.
+
+Use Firebase Emulator Suite where appropriate for authentication, Firestore and Storage security testing.
+
+Create these documentation files:
+
+- `PROJECT_AUDIT.md`
+- `SAAS_ARCHITECTURE.md`
+- `DASHBOARD_ARCHITECTURE.md`
+- `DIGITAL_MARKETER_WORKFLOW.md`
+- `FIREBASE_DATABASE_STRUCTURE.md`
+- `ROLE_PERMISSION_MATRIX.md`
+- `TENANT_SECURITY_TESTS.md`
+- `SOCIAL_PLATFORM_API_CAPABILITIES.md`
+- `IMPLEMENTATION_STATUS.md`
+
+---
+
+# PART 13 — IMPLEMENTATION STRATEGY
+
+Do not attempt to implement every complex module simultaneously.
+
+Work in controlled phases.
+
+### PHASE 1 — FOUNDATION
+
+- Audit existing project.
+- Authentication.
+- Organization structure.
+- Client structure.
+- User memberships.
+- Role and permission system.
+- Four dashboard experiences.
+- Protected routes.
+- Client switcher.
+- Digital Marketer assignments.
+- Firestore and Storage security.
+
+### PHASE 2 — CONTENT MANAGEMENT
+
+- Content Studio.
+- Media Library.
+- Design Studio.
+- Content Planner.
+- Approval workflows.
+- Tasks and notifications.
+
+### PHASE 3 — SOCIAL INTEGRATIONS
+
+- OAuth.
+- Social account connections.
+- Platform capability detection.
+- Token storage and refresh.
+- Publishing engine.
+- Publishing logs.
+
+### PHASE 4 — MARKETING OPERATIONS
+
+- Unified Inbox.
+- Comment and DM workflows.
+- Automations.
+- CRM.
+- Leads.
+- Team management.
+
+### PHASE 5 — ANALYTICS AND MONETIZATION
+
+- Analytics.
+- Client reports.
+- Agency reports.
+- Subscription plans.
+- Usage metering.
+- Payment integration.
+
+At the end of each phase:
+
+- Explain what was implemented.
+- List changed files.
+- List Firebase changes.
+- List environment variables required.
+- List tests executed.
+- List test results.
+- List incomplete integrations.
+- Identify blockers.
+
+Do not move to the next phase while critical authentication, authorization or tenant-isolation tests are failing.
+
+---
+
+# FINAL INSTRUCTION
+
+Build Social by Ai Space as a real multi-tenant social media management SaaS.
+
+The most important differentiator is that one Digital Marketer can manage multiple assigned client businesses from one login and one dedicated workspace, without mixing client data.
+
+The application must have:
+
+1. Super Admin Dashboard.
+2. Business / Agency Admin Dashboard.
+3. Digital Marketer Dashboard.
+4. User / Staff / Client Dashboard.
+
+All dashboards must use the same Firebase backend, shared modules and secure role-based permissions.
+
+First audit the existing application. Then present the implementation plan and begin Phase 1.
+
+Prioritize functional workflows, security, data integrity and usability over decorative UI.
+
+Never use fake data to make an unfinished feature look complete. Never report success without verifying the actual operation.

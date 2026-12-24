@@ -1,0 +1,21 @@
+{
+  "firestore": {
+    "rules": "packages/db/firestore.rules"
+  },
+  "storage": {
+    "rules": "packages/db/storage.rules"
+  },
+  "apphosting": {
+    "backendId": "social-aispace-web",
+    "rootDir": "/",
+    "ignore": [
+      "node_modules",
+      ".git",
+      "wacrm-main",
+      "auto-dm-main",
+      "firebase-debug.log",
+      "firebase-debug.*.log",
+      "apps/web/.next"
+    ]
+  }
+}
