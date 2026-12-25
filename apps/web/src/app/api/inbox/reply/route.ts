@@ -50,7 +50,7 @@ export async function POST(request: Request) {
 
   const sendResult =
     channel === "whatsapp"
-      ? await sendWhatsAppText({ to: recipient, text })
+      ? await sendWhatsAppText({ orgId, to: recipient, text })
       : commentId
         ? await replyInstagramComment({ commentId, text })
         : {

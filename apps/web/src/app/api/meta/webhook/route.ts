@@ -90,41 +90,69 @@ export async function POST(request: Request) {
           .get();
 
         const lower = text.toLowerCase();
-        const matched = campsSnap.docs
-          .map((d) => d.data())
-          .find((c) => {
-            if (c.matchMode === "any_comment") return true;
-            const kws = Array.isArray(c.keywords) ? (c.keywords as string[]) : [];
-            if (c.matchMode === "exact") {
-              return kws.some((k) => lower === k.toLowerCase());
-            }
-            return kws.some((k) => lower.includes(k.toLowerCase()));
-          });
-
-        if (matched && matched.safetyMode === "controlled_auto") {
-          const igToken = process.env.INSTAGRAM_ACCESS_TOKEN?.trim();
-          const publicReply = pickReplyVariant(
-            Array.isArray(matched.publicReplyVariants)
-              ? (matched.publicReplyVariants as string[])
-              : [],
-            "Sent details to your DM!"
-          );
-          if (igToken) {
-            autoDmAttempted += 1;
-            await Promise.allSettled([
-              replyInstagramComment({
-                commentId: ev.externalEventId,
-                accessToken: igToken,
-                text: publicReply,
-              }),
-              sendInstagramPrivateReply({
-                igUserId: ev.accountId,
-                commentId: ev.externalEventId,
-                accessToken: igToken,
-                text: String(matched.dmText ?? ""),
-              }),
-            ]);
+        const matchedDoc = campsSnap.docs.find((doc) => {
+          const c = doc.data();
+          if (c.matchMode === "any_comment") return true;
+          const kws = Array.isArray(c.keywords) ? (c.keywords as string[]) : [];
+          if (c.matchMode === "exact") {
+            return kws.some((k) => lower === k.toLowerCase());
           }
+          return kws.some((k) => lower.includes(k.toLowerCase()));
+        });
+
+        if (matchedDoc) {
+          const matched = matchedDoc.data();
+          let publicReplyStatus = "draft";
+          let dmStatus = matched.requireFollowGate ? "follow_gate_pending" : "draft";
+
+          if (matched.safetyMode === "controlled_auto") {
+            const igToken = process.env.INSTAGRAM_ACCESS_TOKEN?.trim();
+            const publicReply = pickReplyVariant(
+              Array.isArray(matched.publicReplyVariants)
+                ? (matched.publicReplyVariants as string[])
+                : [],
+              "Sent details to your DM!"
+            );
+            if (igToken) {
+              autoDmAttempted += 1;
+              const [pubRes, dmRes] = await Promise.allSettled([
+                replyInstagramComment({
+                  commentId: ev.externalEventId,
+                  accessToken: igToken,
+                  text: publicReply,
+                }),
+                sendInstagramPrivateReply({
+                  igUserId: ev.accountId,
+                  commentId: ev.externalEventId,
+                  accessToken: igToken,
+                  text: String(matched.dmText ?? ""),
+                }),
+              ]);
+              publicReplyStatus =
+                pubRes.status === "fulfilled" ? pubRes.value.status : "provider_error";
+              dmStatus = dmRes.status === "fulfilled" ? dmRes.value.status : "provider_error";
+            } else {
+              publicReplyStatus = "permission_required";
+              dmStatus = "permission_required";
+            }
+          }
+
+          await db
+            .collection("organizations")
+            .doc(defaultOrgId)
+            .collection("igDeliveries")
+            .add({
+              campaignId: matchedDoc.id,
+              campaignName: String(matched.name ?? "Instagram Auto-DM"),
+              commentId: ev.externalEventId,
+              actorId: ev.accountId,
+              commentText: text.slice(0, 240),
+              matchedKeyword:
+                matched.matchMode === "any_comment" ? "*" : String((matched.keywords ?? [])[0] ?? ""),
+              publicReplyStatus,
+              dmStatus,
+              createdAt: new Date().toISOString(),
+            });
         }
       }
     } catch {

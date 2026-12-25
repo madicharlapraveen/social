@@ -5,17 +5,54 @@ import {
   CheckCircle2,
   Copy,
   ExternalLink,
+  FileText,
   KeyRound,
+  Megaphone,
   MessageCircle,
+  Plus,
+  ScrollText,
   Smartphone,
   Sparkles,
+  Trash2,
   Workflow,
   X,
+  Zap,
 } from "lucide-react";
 import { getFirebaseAuth } from "@/lib/firebase-client";
+import {
+  CampaignStudioPanel,
+  MessageLogsPanel,
+  TemplateStudioPanel,
+} from "@/components/whatsapp-studio-panels";
 
+type WaTab = "setup" | "broadcasts" | "templates" | "quick_replies" | "logs";
 type ConnectionMode = "coexistence" | "cloud_api";
 type SafetyMode = "controlled_auto" | "approval_required" | "suggest_only";
+
+interface TemplateItem {
+  id: string;
+  name: string;
+  category: "UTILITY" | "MARKETING";
+  language: string;
+  bodyText: string;
+  status: string;
+}
+
+interface BroadcastItem {
+  id: string;
+  name: string;
+  templateName: string;
+  recipientsCount: number;
+  sentCount: number;
+  status: string;
+}
+
+interface QuickReplyItem {
+  id: string;
+  shortcut: string;
+  title: string;
+  content: string;
+}
 
 interface ConnectResponse {
   webhookUrl: string;
@@ -38,6 +75,12 @@ interface ConnectResponse {
       autoCreateLead: boolean;
       defaultMode: SafetyMode;
       welcomeReply: string;
+      operatingHoursEnabled?: boolean;
+      operatingStart?: string;
+      operatingEnd?: string;
+      fallbackMessage?: string;
+      aiEngine?: "gemini" | "openai" | "flowise";
+      flowiseUrl?: string;
     };
   } | null;
 }
@@ -58,12 +101,34 @@ export function WhatsAppHubView() {
   const [welcomeReply, setWelcomeReply] = useState(
     "Hi! Thanks for messaging us on WhatsApp. Share your question or service needed and our team will reply shortly."
   );
+  const [operatingHoursEnabled, setOperatingHoursEnabled] = useState(false);
+  const [operatingStart, setOperatingStart] = useState("09:00");
+  const [operatingEnd, setOperatingEnd] = useState("21:00");
+  const [fallbackMessage, setFallbackMessage] = useState(
+    "Thanks for reaching out! A team member will follow up with you shortly."
+  );
+  const [aiEngine, setAiEngine] = useState<"gemini" | "openai" | "flowise">("gemini");
+  const [flowiseUrl, setFlowiseUrl] = useState("");
 
   const [webhookUrl, setWebhookUrl] = useState("http://localhost:3000/api/whatsapp/webhook");
   const [embeddedSignupUrl, setEmbeddedSignupUrl] = useState<string | null>(null);
   const [connected, setConnected] = useState(false);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [waTab, setWaTab] = useState<WaTab>("setup");
+
+  // Broadcasts state (wacrm-main)
+  const [broadcasts, setBroadcasts] = useState<BroadcastItem[]>([]);
+  const [bcTemplate, setBcTemplate] = useState("hello_world");
+
+  // Templates state
+  const [templates, setTemplates] = useState<TemplateItem[]>([]);
+
+  // Quick Replies state (wacrm-main)
+  const [quickReplies, setQuickReplies] = useState<QuickReplyItem[]>([]);
+  const [qrShortcut, setQrShortcut] = useState("/timings");
+  const [qrTitle, setQrTitle] = useState("");
+  const [qrContent, setQrContent] = useState("");
 
   const loadConfig = useCallback(async () => {
     try {
@@ -89,6 +154,24 @@ export function WhatsAppHubView() {
         setAutoCreateLead(data.config.automation.autoCreateLead);
         setDefaultMode(data.config.automation.defaultMode);
         setWelcomeReply(data.config.automation.welcomeReply);
+        if (typeof data.config.automation.operatingHoursEnabled === "boolean") {
+          setOperatingHoursEnabled(data.config.automation.operatingHoursEnabled);
+        }
+        if (data.config.automation.operatingStart) {
+          setOperatingStart(data.config.automation.operatingStart);
+        }
+        if (data.config.automation.operatingEnd) {
+          setOperatingEnd(data.config.automation.operatingEnd);
+        }
+        if (data.config.automation.fallbackMessage) {
+          setFallbackMessage(data.config.automation.fallbackMessage);
+        }
+        if (data.config.automation.aiEngine) {
+          setAiEngine(data.config.automation.aiEngine);
+        }
+        if (typeof data.config.automation.flowiseUrl === "string") {
+          setFlowiseUrl(data.config.automation.flowiseUrl);
+        }
       }
     } catch {
       // Keep page interactive even if offline
@@ -98,6 +181,69 @@ export function WhatsAppHubView() {
   useEffect(() => {
     void loadConfig();
   }, [loadConfig]);
+
+  const loadCrmExtras = useCallback(async () => {
+    try {
+      const user = getFirebaseAuth()?.currentUser;
+      if (!user) return;
+      const token = await user.getIdToken();
+      const headers = { Authorization: `Bearer ${token}` };
+      const [bRes, qRes, tRes] = await Promise.all([
+        fetch("/api/whatsapp/broadcasts", { headers }),
+        fetch("/api/whatsapp/quick-replies", { headers }),
+        fetch("/api/whatsapp/templates", { headers }),
+      ]);
+      if (bRes.ok) {
+        const bData = (await bRes.json()) as { broadcasts?: BroadcastItem[] };
+        if (bData.broadcasts) setBroadcasts(bData.broadcasts);
+      }
+      if (qRes.ok) {
+        const qData = (await qRes.json()) as { quickReplies?: QuickReplyItem[] };
+        if (qData.quickReplies) setQuickReplies(qData.quickReplies);
+      }
+      if (tRes.ok) {
+        const tData = (await tRes.json()) as { templates?: TemplateItem[] };
+        if (tData.templates) setTemplates(tData.templates);
+      }
+    } catch {
+      // Keep UI functional offline
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadCrmExtras();
+  }, [loadCrmExtras]);
+
+  async function handleAddQuickReply(e: FormEvent) {
+    e.preventDefault();
+    const user = getFirebaseAuth()?.currentUser;
+    if (!user) {
+      setNotice("Sign in to save quick replies.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch("/api/whatsapp/quick-replies", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ shortcut: qrShortcut, title: qrTitle, content: qrContent }),
+      });
+      const data = (await res.json()) as { quickReply?: QuickReplyItem; error?: string };
+      if (!res.ok) {
+        setNotice(data.error || "Could not save quick reply.");
+        return;
+      }
+      if (data.quickReply) {
+        setQuickReplies((prev) => [data.quickReply!, ...prev]);
+        setQrTitle("");
+        setQrContent("");
+        setNotice(`Saved quick reply ${data.quickReply.shortcut}.`);
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
 
   async function handleSaveAll(e: FormEvent) {
     e.preventDefault();
@@ -129,6 +275,12 @@ export function WhatsAppHubView() {
             autoCreateLead,
             defaultMode,
             welcomeReply,
+            operatingHoursEnabled,
+            operatingStart,
+            operatingEnd,
+            fallbackMessage,
+            aiEngine,
+            flowiseUrl,
           },
         }),
       });
@@ -148,6 +300,26 @@ export function WhatsAppHubView() {
         setAccessToken("");
       }
       setNotice("Saved WhatsApp connection and automation settings together.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDisconnect() {
+    const user = getFirebaseAuth()?.currentUser;
+    if (!user) return;
+    setSaving(true);
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch("/api/whatsapp/connect", {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        setConnected(false);
+        setSavedTokenLast4("");
+        setNotice("Disconnected WhatsApp from this workspace.");
+      }
     } finally {
       setSaving(false);
     }
@@ -190,6 +362,62 @@ export function WhatsAppHubView() {
         </span>
       </div>
 
+      {/* Underline Tabs: Setup & Automation | Broadcasts | Quick Replies */}
+      <div className="flex flex-wrap items-center gap-6 border-b border-black/[0.08]">
+        {[
+          { id: "setup" as const, label: "Setup & Automation", icon: Workflow },
+          { id: "broadcasts" as const, label: "Broadcasts", icon: Megaphone },
+          { id: "templates" as const, label: "Templates", icon: FileText },
+          { id: "quick_replies" as const, label: "Quick Replies", icon: Zap },
+          { id: "logs" as const, label: "Message Logs", icon: ScrollText },
+        ].map((tab) => {
+          const Icon = tab.icon;
+          const active = waTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setWaTab(tab.id)}
+              className={`-mb-px inline-flex items-center gap-2 border-b-2 pb-3 text-[13px] font-medium transition-colors ${
+                active
+                  ? "border-[#2563eb] text-[#2563eb]"
+                  : "border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+              }`}
+            >
+              <Icon className="h-4 w-4" strokeWidth={1.75} />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {connected && waTab === "setup" && (
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-emerald-200 bg-emerald-50/75 px-5 py-4">
+          <div className="space-y-0.5">
+            <div className="flex items-center gap-2 text-[14px] font-semibold text-emerald-950">
+              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+              <span>
+                {displayPhone || phoneNumberId || "WhatsApp Business"} ·{" "}
+                {connectionMode === "coexistence" ? "Coexistence (Phone + AI)" : "Cloud API"}
+              </span>
+            </div>
+            <p className="text-[12px] text-emerald-800">
+              {connectionMode === "coexistence"
+                ? "Phone app & AI are synced via smb_message_echoes. Open your WhatsApp Business mobile app at least once every 14 days."
+                : "Cloud API active. Incoming messages sync to Inbox and trigger your enabled AI rules."}
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => void handleDisconnect()}
+            className="rounded-lg border border-red-200 bg-white px-3.5 py-1.5 text-[12px] font-medium text-red-700 hover:bg-red-50 disabled:opacity-60"
+          >
+            Disconnect
+          </button>
+        </div>
+      )}
+
       {notice && (
         <div className="flex items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50/85 px-4 py-2.5 text-[12.5px] font-medium text-blue-800">
           <span>{notice}</span>
@@ -199,7 +427,57 @@ export function WhatsAppHubView() {
         </div>
       )}
 
-      <form onSubmit={handleSaveAll} className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
+      {waTab === "setup" && (
+        <div className="mb-4 rounded-xl border border-black/[0.08] bg-white p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
+              <span className="font-semibold text-[var(--text-primary)]">
+                Cloud API Health & Checklist:
+              </span>
+              {[
+                { label: "WABA ID", ok: Boolean(wabaId.trim()) },
+                { label: "Phone Number ID", ok: Boolean(phoneNumberId.trim()) },
+                { label: "Access Token", ok: Boolean(savedTokenLast4 || accessToken.trim()) },
+                { label: "Webhook Ready", ok: Boolean(webhookUrl) },
+              ].map((item) => (
+                <span
+                  key={item.label}
+                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                    item.ok
+                      ? "bg-emerald-50 text-emerald-700"
+                      : "bg-amber-50 text-amber-800"
+                  }`}
+                >
+                  {item.ok ? "✓" : "○"} {item.label}
+                </span>
+              ))}
+            </div>
+            <div className="flex items-center gap-2">
+              <a
+                href="https://developers.facebook.com/tools/debug/accesstoken/"
+                target="_blank"
+                rel="noreferrer"
+                className="rounded-lg border border-black/[0.1] px-2.5 py-1 text-[11.5px] font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Debug Token
+              </a>
+              <button
+                type="button"
+                onClick={() => {
+                  void loadConfig();
+                  setNotice("Re-synced WhatsApp Cloud API health status.");
+                }}
+                className="rounded-lg border border-black/[0.1] px-2.5 py-1 text-[11.5px] font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Re-sync
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {waTab === "setup" && (
+        <form onSubmit={handleSaveAll} className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
         {/* Left: Step 1 — Connection Mode */}
         <div className="space-y-4">
           <section className="rounded-xl border border-black/[0.08] bg-white p-5">
@@ -365,6 +643,8 @@ export function WhatsAppHubView() {
             </p>
             <div className="mt-3 flex items-center gap-2">
               <input
+                id="wa-webhook-url"
+                name="waWebhookUrl"
                 readOnly
                 value={webhookUrl}
                 aria-label="WhatsApp Webhook URL"
@@ -396,8 +676,10 @@ export function WhatsAppHubView() {
             </p>
 
             <div className="space-y-3 border-t border-black/[0.06] pt-4">
-              <label className="flex items-start gap-2.5 text-[13px]">
+              <label htmlFor="wa-ai-autoreply" className="flex items-start gap-2.5 text-[13px]">
                 <input
+                  id="wa-ai-autoreply"
+                  name="waAiAutoReply"
                   type="checkbox"
                   checked={aiAutoReply}
                   onChange={(e) => setAiAutoReply(e.target.checked)}
@@ -413,8 +695,10 @@ export function WhatsAppHubView() {
                 </span>
               </label>
 
-              <label className="flex items-start gap-2.5 text-[13px]">
+              <label htmlFor="wa-coexist-pause" className="flex items-start gap-2.5 text-[13px]">
                 <input
+                  id="wa-coexist-pause"
+                  name="waCoexistencePhonePause"
                   type="checkbox"
                   checked={coexistencePhonePause}
                   onChange={(e) => setCoexistencePhonePause(e.target.checked)}
@@ -430,8 +714,10 @@ export function WhatsAppHubView() {
                 </span>
               </label>
 
-              <label className="flex items-start gap-2.5 text-[13px]">
+              <label htmlFor="wa-auto-lead" className="flex items-start gap-2.5 text-[13px]">
                 <input
+                  id="wa-auto-lead"
+                  name="waAutoCreateLead"
                   type="checkbox"
                   checked={autoCreateLead}
                   onChange={(e) => setAutoCreateLead(e.target.checked)}
@@ -482,6 +768,68 @@ export function WhatsAppHubView() {
                 className="w-full rounded-lg border border-black/[0.1] bg-white p-3 text-[12.5px] outline-none focus:border-[#2563eb]"
               />
             </div>
+
+            {/* Phase 3: Operating Hours, Fallback & Dual AI Engine */}
+            <div className="space-y-3 border-t border-black/[0.06] pt-3">
+              <label className="flex items-center justify-between text-[12.5px] font-medium text-[var(--text-primary)]">
+                <span>Bot Operating Hours Restriction</span>
+                <input
+                  type="checkbox"
+                  checked={operatingHoursEnabled}
+                  onChange={(e) => setOperatingHoursEnabled(e.target.checked)}
+                  className="accent-[#2563eb]"
+                />
+              </label>
+              {operatingHoursEnabled && (
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="time"
+                    value={operatingStart}
+                    onChange={(e) => setOperatingStart(e.target.value)}
+                    className="h-8 rounded-lg border border-black/[0.1] px-2.5 text-[12px]"
+                  />
+                  <input
+                    type="time"
+                    value={operatingEnd}
+                    onChange={(e) => setOperatingEnd(e.target.value)}
+                    className="h-8 rounded-lg border border-black/[0.1] px-2.5 text-[12px]"
+                  />
+                </div>
+              )}
+
+              <div>
+                <label className="mb-1 block text-[12px] font-medium text-[var(--text-primary)]">
+                  AI Engine (Gemini + OpenAI + FlowiseAI)
+                </label>
+                <select
+                  value={aiEngine}
+                  onChange={(e) => setAiEngine(e.target.value as "gemini" | "openai" | "flowise")}
+                  className="h-9 w-full rounded-lg border border-black/[0.1] bg-white px-3 text-[12.5px] outline-none focus:border-[#2563eb]"
+                >
+                  <option value="gemini">Gemini 3.5 Flash-Lite (Multilingual Indian + English)</option>
+                  <option value="openai">OpenAI GPT-4o-mini (Assistant / FAQ)</option>
+                  <option value="flowise">FlowiseAI Visual LLM Endpoint</option>
+                </select>
+              </div>
+              {aiEngine === "flowise" && (
+                <input
+                  value={flowiseUrl}
+                  onChange={(e) => setFlowiseUrl(e.target.value)}
+                  placeholder="https://your-flowise-host/api/v1/prediction/..."
+                  className="h-9 w-full rounded-lg border border-black/[0.1] px-3 font-mono text-[12px]"
+                />
+              )}
+              <div>
+                <label className="mb-1 block text-[12px] font-medium text-[var(--text-primary)]">
+                  Bot Failure Fallback Message
+                </label>
+                <input
+                  value={fallbackMessage}
+                  onChange={(e) => setFallbackMessage(e.target.value)}
+                  className="h-9 w-full rounded-lg border border-black/[0.1] px-3 text-[12.5px] outline-none focus:border-[#2563eb]"
+                />
+              </div>
+            </div>
           </div>
 
           <button
@@ -498,6 +846,151 @@ export function WhatsAppHubView() {
           </button>
         </section>
       </form>
+      )}
+
+      {waTab === "broadcasts" && (
+        <CampaignStudioPanel
+          templates={templates}
+          broadcasts={broadcasts}
+          selectedTemplate={bcTemplate}
+          onSelectTemplate={setBcTemplate}
+          onReload={loadCrmExtras}
+          onNotice={setNotice}
+        />
+      )}
+
+      {waTab === "templates" && (
+        <TemplateStudioPanel
+          templates={templates}
+          onReload={loadCrmExtras}
+          onUseForBroadcast={(name) => {
+            setBcTemplate(name);
+            setWaTab("broadcasts");
+          }}
+          onNotice={setNotice}
+        />
+      )}
+
+      {waTab === "logs" && <MessageLogsPanel />}
+
+      {waTab === "quick_replies" && (
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[400px_minmax(0,1fr)]">
+          <form
+            onSubmit={handleAddQuickReply}
+            className="space-y-4 rounded-xl border border-black/[0.08] bg-white p-5"
+          >
+            <div>
+              <h3 className="text-[15px] font-semibold text-[var(--text-primary)]">
+                New Quick Reply
+              </h3>
+              <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
+                Save reusable `/shortcut` messages for instant replies in Inbox.
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="qr-shortcut" className="mb-1 block text-[12px] font-medium">
+                  Shortcut
+                </label>
+                <input
+                  id="qr-shortcut"
+                  value={qrShortcut}
+                  onChange={(e) => setQrShortcut(e.target.value)}
+                  className="h-9 w-full rounded-lg border border-black/[0.1] px-3 font-mono text-[12.5px] outline-none focus:border-[#2563eb]"
+                />
+              </div>
+              <div>
+                <label htmlFor="qr-title" className="mb-1 block text-[12px] font-medium">
+                  Title
+                </label>
+                <input
+                  id="qr-title"
+                  required
+                  value={qrTitle}
+                  onChange={(e) => setQrTitle(e.target.value)}
+                  placeholder="Clinic Timings"
+                  className="h-9 w-full rounded-lg border border-black/[0.1] px-3 text-[13px] outline-none focus:border-[#2563eb]"
+                />
+              </div>
+            </div>
+            <div>
+              <label htmlFor="qr-content" className="mb-1 block text-[12px] font-medium">
+                Message text
+              </label>
+              <textarea
+                id="qr-content"
+                rows={4}
+                required
+                value={qrContent}
+                onChange={(e) => setQrContent(e.target.value)}
+                placeholder="We are open Monday–Saturday, 9:30 AM to 8:00 PM."
+                className="w-full rounded-lg border border-black/[0.1] p-3 text-[12.5px] outline-none focus:border-[#2563eb]"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={saving}
+              className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg bg-[#2563eb] text-[12.5px] font-medium text-white hover:bg-[#1d4ed8]"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Save Quick Reply</span>
+            </button>
+          </form>
+
+          <div className="rounded-xl border border-black/[0.08] bg-white p-5">
+            <h3 className="text-[15px] font-semibold text-[var(--text-primary)]">
+              Saved Quick Replies ({quickReplies.length})
+            </h3>
+            {quickReplies.length === 0 ? (
+              <p className="mt-4 text-[12.5px] text-[var(--text-muted)]">
+                No quick replies saved yet. Add `/timings`, `/location`, or `/price` on the left.
+              </p>
+            ) : (
+              <div className="mt-4 space-y-2.5">
+                {quickReplies.map((qr) => (
+                  <div
+                    key={qr.id}
+                    className="flex items-start justify-between gap-3 rounded-lg border border-black/[0.07] bg-slate-50/60 p-3"
+                  >
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="rounded bg-blue-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#2563eb]">
+                          {qr.shortcut}
+                        </span>
+                        <span className="text-[13px] font-semibold text-[var(--text-primary)]">
+                          {qr.title}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-[12.5px] text-[var(--text-secondary)]">
+                        {qr.content}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      aria-label={`Delete ${qr.title}`}
+                      onClick={() => {
+                        setQuickReplies((prev) => prev.filter((item) => item.id !== qr.id));
+                        const user = getFirebaseAuth()?.currentUser;
+                        if (user) {
+                          void user.getIdToken().then((token) =>
+                            fetch(`/api/whatsapp/quick-replies?id=${encodeURIComponent(qr.id)}`, {
+                              method: "DELETE",
+                              headers: { Authorization: `Bearer ${token}` },
+                            })
+                          );
+                        }
+                      }}
+                      className="rounded-md p-1 text-[var(--text-muted)] hover:bg-red-50 hover:text-red-600"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

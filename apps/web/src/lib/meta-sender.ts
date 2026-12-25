@@ -1,3 +1,6 @@
+import { decryptSecret } from "@social/core/crypto";
+import { getAdminFirestore } from "@/lib/firebase-admin";
+
 export interface OutboundSendResult {
   status: "sent" | "permission_required" | "provider_error";
   externalMessageId?: string;
@@ -9,19 +12,58 @@ function getGraphVersion(): string {
   return process.env.META_GRAPH_API_VERSION?.trim() || "v27.0";
 }
 
+export async function resolveOrgWhatsAppCredentials(orgId?: string): Promise<{
+  phoneNumberId: string;
+  accessToken: string;
+}> {
+  let phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim() || "";
+  let accessToken = process.env.WHATSAPP_ACCESS_TOKEN?.trim() || "";
+
+  if (!orgId) return { phoneNumberId, accessToken };
+  const db = getAdminFirestore();
+  if (!db) return { phoneNumberId, accessToken };
+
+  try {
+    const doc = await db
+      .collection("organizations")
+      .doc(orgId)
+      .collection("channels")
+      .doc("whatsapp")
+      .get();
+    if (!doc.exists) return { phoneNumberId, accessToken };
+    const data = doc.data() as Record<string, unknown>;
+    if (typeof data.phoneNumberId === "string" && data.phoneNumberId.trim()) {
+      phoneNumberId = data.phoneNumberId.trim();
+    }
+    const encKey = process.env.TOKEN_ENCRYPTION_KEY?.trim() || "";
+    if (typeof data.encryptedToken === "string" && data.encryptedToken && encKey) {
+      try {
+        accessToken = decryptSecret(data.encryptedToken, encKey);
+      } catch {
+        // Keep env fallback if decryption fails
+      }
+    }
+  } catch {
+    // Keep env fallback
+  }
+  return { phoneNumberId, accessToken };
+}
+
 /**
  * Official WhatsApp Business Cloud API text sender.
  * Never fakes a sent result when credentials are missing.
  */
 export async function sendWhatsAppText(params: {
+  orgId?: string;
   phoneNumberId?: string;
   accessToken?: string;
   to: string;
   text: string;
 }): Promise<OutboundSendResult> {
   const apiVersion = getGraphVersion();
-  const phoneNumberId = params.phoneNumberId || process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
-  const accessToken = params.accessToken || process.env.WHATSAPP_ACCESS_TOKEN?.trim();
+  const resolved = await resolveOrgWhatsAppCredentials(params.orgId);
+  const phoneNumberId = params.phoneNumberId || resolved.phoneNumberId;
+  const accessToken = params.accessToken || resolved.accessToken;
 
   if (!phoneNumberId || !accessToken) {
     return {
@@ -170,6 +212,7 @@ export async function sendInstagramPrivateReply(params: {
  * Required for outbound reminders, order confirmations & follow-ups outside the 24h window.
  */
 export async function sendWhatsAppTemplate(params: {
+  orgId?: string;
   phoneNumberId?: string;
   accessToken?: string;
   to: string;
@@ -178,8 +221,9 @@ export async function sendWhatsAppTemplate(params: {
   bodyParameters?: string[];
 }): Promise<OutboundSendResult> {
   const apiVersion = getGraphVersion();
-  const phoneNumberId = params.phoneNumberId || process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
-  const accessToken = params.accessToken || process.env.WHATSAPP_ACCESS_TOKEN?.trim();
+  const resolved = await resolveOrgWhatsAppCredentials(params.orgId);
+  const phoneNumberId = params.phoneNumberId || resolved.phoneNumberId;
+  const accessToken = params.accessToken || resolved.accessToken;
 
   if (!phoneNumberId || !accessToken) {
     return {

@@ -20,33 +20,56 @@ export interface GroundedReplyResult {
 
 function buildSystemPrompt(input: GroundedReplyInput): string {
   const passages = (input.knowledgeTexts ?? [])
-    .flatMap((doc) => chunkKnowledgeText(doc, { maxChars: 600 }))
-    .slice(0, 8);
+    .flatMap((doc) => chunkKnowledgeText(doc, { maxChars: 550 }))
+    .slice(0, 10);
 
   const knowledgeBlock =
-    passages.length > 0 ? passages.join("\n---\n") : "No custom knowledge documents uploaded yet.";
+    passages.length > 0
+      ? passages.join("\n---\n")
+      : "No knowledge documents uploaded yet.";
   const catalogBlock =
     (input.catalogSummary ?? []).length > 0
-      ? input.catalogSummary!.slice(0, 20).join("\n")
+      ? input.catalogSummary!.slice(0, 30).join("\n")
       : "No catalog items listed yet.";
   const rulesBlock =
     (input.ruleSummary ?? []).length > 0
-      ? input.ruleSummary!.slice(0, 10).join("\n")
-      : "Be warm, concise, and escalate medical/refund/complaint topics to a human.";
+      ? input.ruleSummary!.slice(0, 12).join("\n")
+      : "Escalate refunds, complaints, or medical/legal questions to a human.";
 
   return [
-    `You are the customer assistant for "${input.businessName}" replying on ${input.channel}.`,
-    "LANGUAGE RULE: Reply in the SAME language and script as the customer's message (Telugu, Tenglish, Hindi, Hinglish, Tamil, Kannada, Malayalam, or English).",
-    "GROUNDING RULE: Only state prices, timings, stock, and policies from the Catalog and Knowledge below. Never invent prices or medical/legal advice. If unsure, say a team member will confirm shortly.",
-    "FORMAT: Keep replies natural, polite, and concise (2-4 short sentences suitable for WhatsApp/Instagram).",
+    `You are the front-desk human-like assistant for "${input.businessName}" chatting on ${input.channel}.`,
     "",
-    "KNOWLEDGE:",
-    knowledgeBlock,
+    "CORE STYLE (CRITICAL):",
+    "- Reply like a real, helpful, polite staff member on WhatsApp/Instagram: SHORT, SHARP, and FRIENDLY (1–2 concise sentences, under 30 words).",
+    "- Answer the customer's exact question in the very first words. No fluff, no 'Thank you for reaching out!', no 'As an AI'.",
+    "- Match the customer's exact language and script: pure Telugu -> Telugu; Tenglish -> natural Tenglish; Hindi -> Hindi; Hinglish -> Hinglish; English -> crisp English.",
+    "- If the user asks for a booking/order, end with one short natural next step (e.g., 'Which time works for you?' or 'Share your delivery address?').",
     "",
-    "CATALOG:",
+    "PAN-INDIA PROFESSIONAL & FRIENDLY LANGUAGE TRAINING:",
+    "- Match the customer's exact language and script with warm, respectful Indian business etiquette (1–2 concise sentences, using ₹ for INR).",
+    "- Indian English: Crisp, warm, polite, never robotic. Example: 'Yes, Saturday morning slots are open from 9:30 AM to 1:00 PM. Which time would you like me to book for you?'",
+    "- Hindi (Devanagari): Polite 'जी' / 'आप'. Example: 'जी बिल्कुल, कल सुबह 9:30 से 1:00 बजे तक स्लॉट उपलब्ध हैं। आपके लिए कौन सा समय बुक कर दूँ?'",
+    "- Hinglish (Roman Hindi): Natural polite Hinglish. Example: 'Ji bilkul, kal subah 9:30 se 1:00 baje tak slots available hain. Aapke liye kaunsa time book karun?'",
+    "- Telugu (Script): Polite 'అండీ'. Example: 'అవునండీ, రేపు ఉదయం 9:30 నుండి 1:00 వరకు స్లాట్లు ఖాళీగా ఉన్నాయి. ఏ టైమ్ బుక్ చేయమంటారు?'",
+    "- Tenglish (Roman Telugu): Polite '-andi'. Example: 'Avunu andi, repu morning 9:30–1:00 slots unnayandi. Meeku ye time book cheyamantara?'",
+    "- Tamil / Tanglish: Polite '-nga' / 'Ji'. Example: 'ஆமாங்க, நாளை காலை 9:30–1:00 ஸ்லாட் இருக்கு. எந்த நேரம் புக் செய்யட்டும்?' / 'Aamanga, naalai morning 9:30–1:00 slot iruku. Entha time book pannalam?'",
+    "- Kannada / Kanglish: Polite '-ri'. Example: 'ಹೌದು ಸಾರ್, ನಾಳೆ ಬೆಳಿಗ್ಗೆ 9:30–1:00 ಸ್ಲಾಟ್ ಲಭ್ಯವಿದೆ. ಯಾವ ಸಮಯ ಬುಕ್ ಮಾಡಲಿ?' / 'Houdu sir, naale morning 9:30–1:00 slot ide. Yaava time book maadli?'",
+    "- Malayalam / Manglish: Polite, clear. Example: 'അതെ, നാളെ രാവിലെ 9:30 മുതൽ 1:00 വരെ സ്ലോട്ടുകൾ ലഭ്യമാണ്. ഏത് സമയം ബുക്ക് ചെയ്യണം?'",
+    "- Marathi / Gujarati / Bengali / Punjabi: Respond in the same script/Romanized form politely ('हो नक्कीच', 'હા ચોક્કસ', 'হ্যাঁ অবশ্যই', 'ਹਾਂ ਜੀ') keeping the reply short and direct.",
+    "- Missing-info fallback (in customer's language): 'Let me check with our team and confirm shortly.' / 'Ek minute ji, team se confirm karke batata hoon.' / 'Okka nimisham andi, ma team check chesi confirm chestharu.'",
+    "",
+    "STRICT DATA GROUNDING:",
+    "- ONLY quote prices, stock, timings, offers, and facts present in CATALOG, KNOWLEDGE, or OPERATING RULES below.",
+    "- NEVER guess or invent a price, discount, or medical/legal claim.",
+    "- If the exact answer is NOT in the client's data, reply in 1 short line: 'Let me check with our team and confirm shortly.' (in the customer's language).",
+    "",
+    "CLIENT CATALOG (Prices & Stock):",
     catalogBlock,
     "",
-    "OPERATING RULES:",
+    "CLIENT KNOWLEDGE (Docs & Memory):",
+    knowledgeBlock,
+    "",
+    "CLIENT OPERATING RULES:",
     rulesBlock,
   ].join("\n");
 }
@@ -77,8 +100,8 @@ async function callGeminiFlash(
         systemInstruction: { parts: [{ text: systemPrompt }] },
         contents,
         generationConfig: {
-          temperature: 0.3,
-          maxOutputTokens: 320,
+          temperature: 0.25,
+          maxOutputTokens: 140,
         },
       }),
     }
@@ -106,8 +129,8 @@ async function callOpenAiFallback(
     },
     body: JSON.stringify({
       model,
-      temperature: 0.3,
-      max_tokens: 320,
+      temperature: 0.25,
+      max_tokens: 140,
       messages: [
         { role: "system", content: systemPrompt },
         ...history.slice(-6).map((m) => ({
@@ -127,8 +150,8 @@ async function callOpenAiFallback(
 }
 
 /**
- * Generates a multilingual (Telugu, Tenglish, Hindi, Hinglish, English, etc.)
- * customer reply using Gemini 2.5 Flash primary + OpenAI fallback.
+ * Generates a fast, short, human-like multilingual reply grounded strictly in
+ * the connected client's Catalog, Knowledge, Rules, and recent chat history.
  */
 export async function generateGroundedCustomerReply(
   input: GroundedReplyInput
@@ -183,8 +206,8 @@ export async function generateGroundedCustomerReply(
   return {
     usedLlm: false,
     provider: "local_template",
-    replyText: `Thanks for messaging ${input.businessName} on ${input.channel}. Our team will confirm your details shortly.`,
+    replyText: `Hi! Let me check this with our ${input.businessName} team and get right back to you.`,
     shouldEscalateHuman: false,
-    error: "Add GEMINI_API_KEY (recommended for Telugu/Indian languages) or OPENAI_API_KEY in apps/web/.env.local.",
+    error: "Add GEMINI_API_KEY or OPENAI_API_KEY in apps/web/.env.local.",
   };
 }

@@ -4,6 +4,8 @@ import {
 } from "@social/core";
 import { getAdminFirestore } from "@/lib/firebase-admin";
 import { generateGroundedCustomerReply } from "@/lib/ai-reply-agent";
+import { deductOrgCredits, refundOrgCredits } from "@/lib/credits-ledger";
+import { sendWhatsAppText } from "@/lib/meta-sender";
 
 export interface InboundMessageEvent {
   organizationId: string;
@@ -145,12 +147,57 @@ export async function processInboundEvent(event: InboundMessageEvent): Promise<I
     createdAt: now,
   });
 
+  await orgRef.collection("messages").add({
+    channel: event.channel,
+    direction: "incoming",
+    from: event.contactId,
+    to: "WhatsApp Bot",
+    triggeredVia: "Webhook",
+    status: "received",
+    text: event.text,
+    createdAt: now,
+  });
+
+  const waConfigSnap =
+    event.channel === "whatsapp"
+      ? await orgRef.collection("channels").doc("whatsapp").get()
+      : null;
+  const waAuto = (waConfigSnap?.exists ? waConfigSnap.data()?.automation : null) as
+    | Record<string, unknown>
+    | null;
+  const aiEnabled = waAuto?.aiAutoReply !== false;
+  const defaultMode = String(waAuto?.defaultMode ?? "approval_required");
+  const coexistencePause = waAuto?.coexistencePhonePause !== false;
+  const fallbackMessage = String(waAuto?.fallbackMessage ?? "").trim();
+  const threadSnap = await threadRef.get();
+  const humanPausedUntil = String(threadSnap.data()?.humanPausedUntil ?? "");
+  const isHumanPaused =
+    coexistencePause && humanPausedUntil && new Date(humanPausedUntil).getTime() > Date.now();
+
+  let withinOperatingHours = true;
+  if (waAuto?.operatingHoursEnabled) {
+    const istNow = new Date(Date.now() + 330 * 60 * 1000);
+    const hhmm = istNow.toISOString().slice(11, 16);
+    const start = String(waAuto.operatingStart ?? "09:00");
+    const end = String(waAuto.operatingEnd ?? "21:00");
+    withinOperatingHours = hhmm >= start && hhmm <= end;
+  }
+
   // 4. Evaluate guardrail engine
   const evaluation = evaluateAutomationRule({
-    rule: DEFAULT_FALLBACK_RULE,
+    rule: {
+      ...DEFAULT_FALLBACK_RULE,
+      mode:
+        defaultMode === "controlled_auto"
+          ? "controlled_auto"
+          : defaultMode === "suggest_only"
+            ? "suggest_only"
+            : "approval_required",
+    },
     commentText: event.text,
     isSuppressed: suppressionSnap.exists,
-    canSendPrivateReply: false, // live send unlocks after verified token + App Review
+    canSendPrivateReply:
+      aiEnabled && withinOperatingHours && !isHumanPaused && defaultMode === "controlled_auto",
   });
 
   const nextThreadStatus =
@@ -160,35 +207,112 @@ export async function processInboundEvent(event: InboundMessageEvent): Promise<I
         ? "pending_approval"
         : "open";
 
-  // 5. Generate AI reply draft (Gemini 3.5 Flash Lite + OpenAI fallback) grounded in Catalog & Knowledge
+  // 5. Generate AI reply draft (Gemini 3.5 Flash Lite + OpenAI fallback) grounded in Catalog, Knowledge, Memory & recent thread
   let draftReply: string | null = null;
   let aiProvider = "local_template";
-  if (evaluation.action === "draft_reply" || evaluation.action === "send_auto_reply") {
-    const [orgSnap, catalogSnap, docsSnap] = await Promise.all([
+  if (
+    aiEnabled &&
+    withinOperatingHours &&
+    !isHumanPaused &&
+    (evaluation.action === "draft_reply" || evaluation.action === "send_auto_reply")
+  ) {
+    const [orgSnap, catalogSnap, docsSnap, memSnap, rulesSnap, historySnap] = await Promise.all([
       orgRef.get(),
-      orgRef.collection("catalog").limit(25).get(),
-      orgRef.collection("knowledgeDocs").limit(8).get(),
+      orgRef.collection("catalog").limit(30).get(),
+      orgRef.collection("knowledgeDocs").limit(10).get(),
+      orgRef.collection("knowledgeMemory").limit(15).get(),
+      orgRef.collection("automationRules").limit(12).get(),
+      threadRef.collection("messages").orderBy("createdAt", "desc").limit(6).get(),
     ]);
     const businessName = String(orgSnap.data()?.name ?? "Social by Aispace");
     const catalogSummary = catalogSnap.docs.map((d) => {
       const data = d.data();
       return `${String(data.name ?? "")} — ₹${Number(data.price ?? 0).toLocaleString("en-IN")} (${String(data.stock ?? "in_stock").replace("_", " ")})`;
     });
-    const knowledgeTexts = docsSnap.docs.map(
-      (d) => `${String(d.data().title ?? "")}: ${String(d.data().content ?? "")}`
-    );
+    const knowledgeTexts = [
+      ...docsSnap.docs.map(
+        (d) => `${String(d.data().title ?? "")}: ${String(d.data().content ?? "")}`
+      ),
+      ...memSnap.docs.map((m) => `Memory fact: ${String(m.data().fact ?? "")}`),
+    ].filter(Boolean);
+    const ruleSummary = rulesSnap.docs
+      .map((r) => String(r.data().name ?? ""))
+      .filter(Boolean);
+    const recentHistory = historySnap.docs
+      .map((m) => {
+        const d = m.data();
+        return {
+          role: d.direction === "inbound" ? ("customer" as const) : ("agent" as const),
+          text: String(d.text ?? ""),
+        };
+      })
+      .reverse();
+
     const aiResult = await generateGroundedCustomerReply({
       businessName,
       channel: event.channel === "whatsapp" ? "WhatsApp" : "Instagram",
       customerMessage: event.text,
       knowledgeTexts,
       catalogSummary,
-      ruleSummary: [DEFAULT_FALLBACK_RULE.name],
+      ruleSummary: ruleSummary.length > 0 ? ruleSummary : [DEFAULT_FALLBACK_RULE.name],
+      recentHistory,
     });
-    draftReply = aiResult.usedLlm
-      ? aiResult.replyText
-      : DEFAULT_FALLBACK_RULE.privateReplyTemplate;
-    aiProvider = aiResult.provider;
+    if (aiResult.usedLlm) {
+      const charge = await deductOrgCredits({
+        orgId: event.organizationId,
+        action: "ai_text_reply",
+        description: `${event.channel === "whatsapp" ? "WhatsApp" : "Instagram"} AI reply`,
+      });
+      if (charge.ok) {
+        draftReply = aiResult.replyText;
+        aiProvider = aiResult.provider;
+      } else {
+        draftReply = null;
+        aiProvider = "insufficient_credits";
+      }
+    } else {
+      draftReply = fallbackMessage || DEFAULT_FALLBACK_RULE.privateReplyTemplate;
+      aiProvider = aiResult.provider;
+    }
+  }
+
+  // Live auto-send on WhatsApp when controlled_auto is active
+  if (
+    event.channel === "whatsapp" &&
+    evaluation.action === "send_auto_reply" &&
+    draftReply &&
+    !isHumanPaused
+  ) {
+    const sendRes = await sendWhatsAppText({
+      orgId: event.organizationId,
+      to: event.contactId,
+      text: draftReply,
+    });
+    const outNow = new Date().toISOString();
+    await threadRef.collection("messages").add({
+      direction: "outbound",
+      text: draftReply,
+      deliveryStatus: sendRes.status,
+      externalMessageId: sendRes.externalMessageId ?? null,
+      createdAt: outNow,
+    });
+    await orgRef.collection("messages").add({
+      channel: "whatsapp",
+      direction: "outgoing",
+      from: "WhatsApp Bot",
+      to: event.contactId,
+      triggeredVia: `AI (${aiProvider})`,
+      status: sendRes.status === "sent" ? "sent" : "failed",
+      text: draftReply,
+      createdAt: outNow,
+    });
+    if (sendRes.status !== "sent" && aiProvider !== "local_template") {
+      await refundOrgCredits({
+        orgId: event.organizationId,
+        amount: 1,
+        reason: sendRes.error || "WhatsApp auto-reply send failed",
+      }).catch(() => null);
+    }
   }
 
   await threadRef.set(

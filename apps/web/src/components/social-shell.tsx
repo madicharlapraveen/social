@@ -9,6 +9,7 @@ import {
   BarChart3,
   Bell,
   BookOpen,
+  CalendarCheck,
   Check,
   ChevronDown,
   Clock,
@@ -41,6 +42,7 @@ import {
 import { AnalyticsView } from "@/components/analytics-view";
 import { AutomationsView } from "@/components/automations-view";
 import { BillingTeamView } from "@/components/billing-team-view";
+import { BookingsView } from "@/components/bookings-view";
 import { CatalogView } from "@/components/catalog-view";
 import { CreditsView } from "@/components/credits-view";
 import { GrowthAnalyticsView } from "@/components/growth-analytics-view";
@@ -100,6 +102,7 @@ type NavKey =
   | "automations"
   | "catalog"
   | "orders"
+  | "bookings"
   | "simulator"
   | "leads"
   | "analytics"
@@ -137,6 +140,7 @@ const NAV_SECTIONS: Array<{ title: string; items: NavItemDef[] }> = [
     title: "Growth",
     items: [
       { key: "leads", label: "Leads", icon: Target },
+      { key: "bookings", label: "Bookings", icon: CalendarCheck },
       { key: "catalog", label: "Catalog", icon: Package },
       { key: "orders", label: "Orders", icon: ShoppingBag },
       { key: "studio", label: "Studio", icon: Palette },
@@ -1965,6 +1969,8 @@ export function SocialShell({
             {activeNav === "catalog" && <CatalogView />}
 
             {activeNav === "orders" && <OrdersView />}
+
+            {activeNav === "bookings" && <BookingsView />}
 
             {activeNav === "analytics" && <GrowthAnalyticsView />}
 

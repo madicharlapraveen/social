@@ -14,6 +14,7 @@ import {
   BarChart3,
   BookOpen,
   Bot,
+  CalendarCheck,
   ChevronsUpDown,
   FlaskConical,
   Inbox,
@@ -32,6 +33,7 @@ import {
 } from "lucide-react";
 import { getFirebaseAuth, googleProvider } from "@/lib/firebase-client";
 import { AutomationsView } from "@/components/automations-view";
+import { BookingsView } from "@/components/bookings-view";
 import { CatalogView } from "@/components/catalog-view";
 import { CreditsView } from "@/components/credits-view";
 import { GrowthAnalyticsView } from "@/components/growth-analytics-view";
@@ -59,6 +61,7 @@ type UserTab =
   | "automations"
   | "catalog"
   | "orders"
+  | "bookings"
   | "analytics"
   | "simulator"
   | "studio"
@@ -392,6 +395,7 @@ export function UserDashboard() {
                 title: "Growth",
                 items: [
                   { key: "leads" as const, label: "Leads", icon: Target },
+                  { key: "bookings" as const, label: "Bookings", icon: CalendarCheck },
                   { key: "catalog" as const, label: "Catalog", icon: Package },
                   { key: "orders" as const, label: "Orders", icon: ShoppingBag },
                   { key: "studio" as const, label: "Studio", icon: Palette },
@@ -600,6 +604,8 @@ export function UserDashboard() {
             {activeTab === "catalog" && <CatalogView />}
 
             {activeTab === "orders" && <OrdersView />}
+
+            {activeTab === "bookings" && <BookingsView />}
 
             {activeTab === "analytics" && <GrowthAnalyticsView />}
 

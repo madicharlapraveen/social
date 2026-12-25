@@ -13,10 +13,30 @@ import {
 } from "lucide-react";
 import { PlatformIcon } from "@/components/platform-icon";
 import { PLAN_CATALOG, type PlanId } from "@social/core";
+import { getAdminFirestore } from "@/lib/firebase-admin";
+import {
+  DEFAULT_SITE_SETTINGS,
+  type SiteSettingsPayload,
+} from "@/lib/site-settings-shared";
+
+export const dynamic = "force-dynamic";
 
 const PLAN_ORDER: PlanId[] = ["starter", "growth", "business", "agency"];
 
-export default function WelcomePage() {
+async function loadSiteSettings(): Promise<SiteSettingsPayload> {
+  const db = getAdminFirestore();
+  if (!db) return DEFAULT_SITE_SETTINGS;
+  try {
+    const snap = await db.collection("platformConfig").doc("siteSettings").get();
+    if (!snap.exists) return DEFAULT_SITE_SETTINGS;
+    return { ...DEFAULT_SITE_SETTINGS, ...snap.data() } as SiteSettingsPayload;
+  } catch {
+    return DEFAULT_SITE_SETTINGS;
+  }
+}
+
+export default async function WelcomePage() {
+  const siteSettings = await loadSiteSettings();
   return (
     <div className="min-h-screen">
       {/* Navigation */}
@@ -258,6 +278,33 @@ export default function WelcomePage() {
                 </div>
               );
             })}
+          </div>
+        </section>
+
+        {/* Testimonials (managed in /superadmin -> Site & Reviews) */}
+        <section id="reviews" className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+          <div className="text-center">
+            <h2 className="text-[26px] font-semibold tracking-tight text-[var(--text-primary)]">
+              {siteSettings.testimonialsTitle}
+            </h2>
+            <p className="mt-1.5 text-[14px] text-[var(--text-secondary)]">
+              {siteSettings.testimonialsSubtitle}
+            </p>
+          </div>
+          <div className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-3">
+            {siteSettings.testimonials.map((item, idx) => (
+              <div key={idx} className="glass-card flex flex-col justify-between rounded-2xl p-5">
+                <p className="text-[13.5px] leading-relaxed text-[var(--text-secondary)]">
+                  &ldquo;{item.reviewText}&rdquo;
+                </p>
+                <div className="mt-4 border-t border-black/[0.06] pt-3">
+                  <div className="text-[13.5px] font-semibold text-[var(--text-primary)]">
+                    {item.clientName}
+                  </div>
+                  <div className="text-[11.5px] text-[var(--text-muted)]">{item.roleCompany}</div>
+                </div>
+              </div>
+            ))}
           </div>
         </section>
       </main>

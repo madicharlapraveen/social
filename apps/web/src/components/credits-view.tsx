@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { getFirebaseAuth } from "@/lib/firebase-client";
 import {
   Activity,
   Check,
@@ -69,6 +70,42 @@ export function CreditsView() {
   const [customInput, setCustomInput] = useState("");
   const [gateway, setGateway] = useState<GatewayId>("razorpay");
   const [notice, setNotice] = useState<string | null>(null);
+  const [availableCredits, setAvailableCredits] = useState(100);
+  const [trialCredits, setTrialCredits] = useState(100);
+  const [usedLast30Days, setUsedLast30Days] = useState(0);
+  const [activityList, setActivityList] = useState<
+    Array<{ id: string; title: string; subtitle: string; delta: number }>
+  >([{ id: "init", title: "Trial grant", subtitle: "Welcome credits", delta: 100 }]);
+
+  const loadCredits = useCallback(async () => {
+    try {
+      const user = getFirebaseAuth()?.currentUser;
+      if (!user) return;
+      const token = await user.getIdToken();
+      const res = await fetch("/api/credits", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        credits?: { availableCredits: number; trialCredits: number; usedLast30Days: number };
+        activity?: Array<{ id: string; title: string; subtitle: string; delta: number }>;
+      };
+      if (data.credits) {
+        setAvailableCredits(data.credits.availableCredits);
+        setTrialCredits(data.credits.trialCredits);
+        setUsedLast30Days(data.credits.usedLast30Days);
+      }
+      if (data.activity && data.activity.length > 0) {
+        setActivityList(data.activity);
+      }
+    } catch {
+      // Keep default trial state when offline
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadCredits();
+  }, [loadCredits]);
 
   const effectiveCredits = useMemo(() => {
     const parsed = Number(customInput.replace(/[^\d]/g, ""));
@@ -161,13 +198,18 @@ export function CreditsView() {
               <div>
                 <div className="text-[12.5px] text-slate-300">Available credits</div>
                 <div className="mt-1 text-[44px] font-semibold leading-none tracking-tight tabular-nums">
-                  100
+                  {availableCredits.toLocaleString("en-IN")}
                 </div>
                 <p className="mt-2 text-[12.5px] text-slate-400">
-                  Credits are used when your bot replies to a customer.
+                  Credits are used when your bot replies to a customer or sends a broadcast.
                 </p>
                 <div className="mt-5 h-2 w-full overflow-hidden rounded-full bg-white/[0.12]">
-                  <div className="h-full w-full rounded-full bg-[#2563eb]" />
+                  <div
+                    className="h-full rounded-full bg-[#2563eb] transition-[width]"
+                    style={{
+                      width: `${Math.min(100, Math.round((availableCredits / Math.max(100, trialCredits)) * 100))}%`,
+                    }}
+                  />
                 </div>
               </div>
 
@@ -176,7 +218,9 @@ export function CreditsView() {
                   <span className="h-2 w-2 rounded-full bg-[#2563eb]" />
                   <span>Trial credits</span>
                 </div>
-                <div className="mt-1 text-[18px] font-semibold tabular-nums">100</div>
+                <div className="mt-1 text-[18px] font-semibold tabular-nums">
+                  {trialCredits.toLocaleString("en-IN")}
+                </div>
                 <p className="mt-0.5 text-[11.5px] text-slate-400">
                   Free trial credits. Pick a plan before your trial ends to keep your bot replying.
                 </p>
@@ -215,7 +259,7 @@ export function CreditsView() {
               <div className="text-[12.5px] text-[var(--text-muted)]">Usage · last 30 days</div>
               <div className="mt-1 flex items-baseline gap-1.5">
                 <span className="text-[28px] font-semibold text-[var(--text-primary)] tabular-nums">
-                  0
+                  {usedLast30Days.toLocaleString("en-IN")}
                 </span>
                 <span className="text-[13px] text-[var(--text-muted)]">credits used</span>
               </div>
@@ -243,6 +287,10 @@ export function CreditsView() {
                   <dd className="font-semibold text-[var(--text-primary)] tabular-nums">10 credits</dd>
                 </div>
                 <div className="flex items-center justify-between">
+                  <dt className="text-[var(--text-secondary)]">WhatsApp marketing broadcast</dt>
+                  <dd className="font-semibold text-[var(--text-primary)] tabular-nums">2 credits / msg</dd>
+                </div>
+                <div className="flex items-center justify-between">
                   <dt className="text-[var(--text-secondary)]">A reply you type yourself</dt>
                   <dd className="font-semibold text-[var(--text-primary)]">Free</dd>
                 </div>
@@ -267,23 +315,37 @@ export function CreditsView() {
                 View all
               </button>
             </div>
-            <div className="rounded-2xl border border-black/[0.08] bg-white px-5 py-3.5">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
-                    <RefreshCw className="h-3.5 w-3.5" />
-                  </div>
-                  <div>
-                    <div className="text-[13px] font-medium text-[var(--text-primary)]">
-                      Trial grant
+            <div className="divide-y divide-black/[0.05] rounded-2xl border border-black/[0.08] bg-white px-5">
+              {activityList.slice(0, 6).map((act) => (
+                <div key={act.id} className="flex items-center justify-between gap-3 py-3.5">
+                  <div className="flex items-center gap-3">
+                    <div
+                      className={`flex h-8 w-8 items-center justify-center rounded-full ${
+                        act.delta >= 0
+                          ? "bg-emerald-50 text-emerald-600"
+                          : "bg-blue-50 text-[#2563eb]"
+                      }`}
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" />
                     </div>
-                    <div className="text-[11.5px] text-[var(--text-muted)]">Welcome credits</div>
+                    <div>
+                      <div className="text-[13px] font-medium text-[var(--text-primary)]">
+                        {act.title}
+                      </div>
+                      <div className="text-[11.5px] capitalize text-[var(--text-muted)]">
+                        {act.subtitle}
+                      </div>
+                    </div>
                   </div>
+                  <span
+                    className={`font-mono text-[13px] font-semibold tabular-nums ${
+                      act.delta >= 0 ? "text-emerald-600" : "text-slate-700"
+                    }`}
+                  >
+                    {act.delta >= 0 ? `+${act.delta}` : act.delta}
+                  </span>
                 </div>
-                <span className="font-mono text-[13px] font-semibold text-emerald-600 tabular-nums">
-                  +100
-                </span>
-              </div>
+              ))}
             </div>
           </div>
         </div>

@@ -16,6 +16,12 @@ export interface WhatsAppChannelConfig {
     autoCreateLead: boolean;
     defaultMode: "controlled_auto" | "approval_required" | "suggest_only";
     welcomeReply: string;
+    operatingHoursEnabled?: boolean;
+    operatingStart?: string;
+    operatingEnd?: string;
+    fallbackMessage?: string;
+    aiEngine?: "gemini" | "openai" | "flowise";
+    flowiseUrl?: string;
   };
   updatedAt: string;
 }
@@ -64,6 +70,25 @@ export async function GET(request: Request) {
             (data.automation as Record<string, unknown>)?.welcomeReply ??
               "Thanks for messaging us on WhatsApp. How can we help you today?"
           ),
+          operatingHoursEnabled: Boolean(
+            (data.automation as Record<string, unknown>)?.operatingHoursEnabled ?? false
+          ),
+          operatingStart: String(
+            (data.automation as Record<string, unknown>)?.operatingStart ?? "09:00"
+          ),
+          operatingEnd: String(
+            (data.automation as Record<string, unknown>)?.operatingEnd ?? "21:00"
+          ),
+          fallbackMessage: String(
+            (data.automation as Record<string, unknown>)?.fallbackMessage ??
+              "Thanks for reaching out! A team member will follow up with you shortly."
+          ),
+          aiEngine:
+            ((data.automation as Record<string, unknown>)?.aiEngine as
+              | "gemini"
+              | "openai"
+              | "flowise") || "gemini",
+          flowiseUrl: String((data.automation as Record<string, unknown>)?.flowiseUrl ?? ""),
         },
         updatedAt: String(data.updatedAt ?? ""),
       }
@@ -98,7 +123,16 @@ export async function POST(request: Request) {
   const displayPhone = String(body.displayPhone ?? "").trim();
   const accessToken = String(body.accessToken ?? "").trim();
 
-  if (connectionType === "cloud_api" && (!phoneNumberId || !wabaId || !accessToken)) {
+  const channelRef = ctx.db
+    .collection("organizations")
+    .doc(ctx.orgId)
+    .collection("channels")
+    .doc("whatsapp");
+  const existingSnap = await channelRef.get();
+  const existingData = existingSnap.exists ? (existingSnap.data() as Record<string, unknown>) : null;
+  const hasSavedToken = Boolean(existingData?.encryptedToken);
+
+  if (connectionType === "cloud_api" && (!phoneNumberId || !wabaId || (!accessToken && !hasSavedToken))) {
     return NextResponse.json(
       { error: "Phone Number ID, WABA ID, and Access Token are required for Cloud API setup." },
       { status: 400 }
@@ -129,14 +163,10 @@ export async function POST(request: Request) {
       : "approval_required";
 
   const now = new Date().toISOString();
-  const channelRef = ctx.db
-    .collection("organizations")
-    .doc(ctx.orgId)
-    .collection("channels")
-    .doc("whatsapp");
+  const isConnected = Boolean(phoneNumberId && wabaId && (encryptedToken || hasSavedToken));
 
   const payload = {
-    connected: connectionType === "cloud_api",
+    connected: isConnected,
     connectionType,
     phoneNumberId,
     wabaId,
@@ -151,12 +181,35 @@ export async function POST(request: Request) {
         rawAuto.welcomeReply ??
           "Thanks for messaging us on WhatsApp. How can we help you today?"
       ).trim(),
+      operatingHoursEnabled: Boolean(rawAuto.operatingHoursEnabled),
+      operatingStart: String(rawAuto.operatingStart ?? "09:00").trim(),
+      operatingEnd: String(rawAuto.operatingEnd ?? "21:00").trim(),
+      fallbackMessage: String(
+        rawAuto.fallbackMessage ??
+          "Thanks for reaching out! A team member will follow up with you shortly."
+      ).trim(),
+      aiEngine:
+        rawAuto.aiEngine === "openai" || rawAuto.aiEngine === "flowise"
+          ? rawAuto.aiEngine
+          : "gemini",
+      flowiseUrl: String(rawAuto.flowiseUrl ?? "").trim(),
     },
     updatedAt: now,
     updatedBy: ctx.uid,
   };
 
   await channelRef.set(payload, { merge: true });
+
+  if (phoneNumberId) {
+    await ctx.db.collection("whatsappPhoneIndex").doc(phoneNumberId).set(
+      {
+        orgId: ctx.orgId,
+        wabaId,
+        updatedAt: now,
+      },
+      { merge: true }
+    );
+  }
 
   // Also mirror into socialAccounts so Analytics & Channels status reflect immediately
   await ctx.db
@@ -168,7 +221,7 @@ export async function POST(request: Request) {
       {
         platform: "WhatsApp",
         handle: displayPhone || phoneNumberId || "WhatsApp Business",
-        status: connectionType === "cloud_api" ? "connected" : "pending_embedded_signup",
+        status: isConnected ? "connected" : "pending_embedded_signup",
         updatedAt: now,
       },
       { merge: true }

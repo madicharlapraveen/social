@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { SAAS_ROLE_MATRIX } from "@social/core";
 import { getFirebaseAuth, googleProvider } from "@/lib/firebase-client";
+import { SiteReviewsTab, VendorsPlansTab } from "@/components/superadmin-console-tabs";
 
 interface SuperadminUserRow {
   uid: string;
@@ -90,7 +91,7 @@ export function SuperadminDashboard() {
   const [accessDenied, setAccessDenied] = useState<string | null>(null);
   const [loadingOverview, setLoadingOverview] = useState(false);
 
-  const [activeTab, setActiveTab] = useState<"overview" | "users" | "matrix">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "vendors" | "users" | "reviews" | "matrix">("overview");
 
   // Role claim assignment state
   const [targetUid, setTargetUid] = useState("");
@@ -457,7 +458,9 @@ export function SuperadminDashboard() {
         <div className="mt-4 inline-flex flex-wrap rounded-xl border border-black/[0.08] bg-white/75 p-1">
           {[
             { id: "overview" as const, label: "Overview" },
+            { id: "vendors" as const, label: `Vendors & Plans (${overview?.counts.organizations ?? 0})` },
             { id: "users" as const, label: `Users & Roles (${overview?.counts.users ?? 0})` },
+            { id: "reviews" as const, label: "Site & Reviews" },
             { id: "matrix" as const, label: "Permissions Matrix" },
           ].map((tab) => (
             <button
@@ -474,6 +477,10 @@ export function SuperadminDashboard() {
             </button>
           ))}
         </div>
+
+        {activeTab === "vendors" && <VendorsPlansTab user={user} />}
+
+        {activeTab === "reviews" && <SiteReviewsTab user={user} />}
 
         {activeTab === "overview" && (
           <>

@@ -9,6 +9,7 @@ import {
   CreditCard,
   FlaskConical,
   Globe,
+  KeyRound,
   Mail,
   Megaphone,
   MessageCircle,
@@ -25,10 +26,16 @@ import {
   Users,
 } from "lucide-react";
 import { PlatformIcon } from "@/components/platform-icon";
+import {
+  DeveloperApiPanel,
+  IntegrationsHubPanel,
+} from "@/components/integrations-developer-panels";
 
 type SettingsTab =
   | "organization"
   | "channels"
+  | "integrations"
+  | "api_access"
   | "muted"
   | "branding"
   | "team"
@@ -82,6 +89,8 @@ const INTEGRATION_CARDS: ChannelCardDef[] = [
 const TABS: Array<{ id: SettingsTab; label: string; icon: React.ComponentType<{ className?: string; strokeWidth?: number }> }> = [
   { id: "organization", label: "Organization", icon: Building2 },
   { id: "channels", label: "Channels", icon: Radio },
+  { id: "integrations", label: "Integrations", icon: Table2 },
+  { id: "api_access", label: "API Access", icon: KeyRound },
   { id: "muted", label: "Muted contacts", icon: BellOff },
   { id: "branding", label: "Branding", icon: Palette },
   { id: "team", label: "Team", icon: Users },
@@ -231,6 +240,10 @@ export function SettingsView({
   }
 
   function handleConnect(name: string) {
+    if (name === "Google Sheets") {
+      setActiveTab("integrations");
+      return;
+    }
     if (onConnectChannel) {
       onConnectChannel(name);
       return;
@@ -591,6 +604,12 @@ export function SettingsView({
           </div>
         </div>
       )}
+
+      {/* INTEGRATIONS TAB */}
+      {activeTab === "integrations" && <IntegrationsHubPanel appUrl={appUrl} />}
+
+      {/* API ACCESS TAB */}
+      {activeTab === "api_access" && <DeveloperApiPanel appUrl={appUrl} />}
 
       {/* TEST DRIVE TAB */}
       {activeTab === "test_drive" && (

@@ -2,8 +2,11 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
+  Activity,
   Copy,
+  Download,
   ExternalLink,
+  FlaskConical,
   MessageSquareHeart,
   Pause,
   Play,
@@ -13,6 +16,19 @@ import {
   UserCheck,
   X,
 } from "lucide-react";
+
+type IgTab = "campaigns" | "activity" | "tester";
+
+interface IgDelivery {
+  id: string;
+  campaignName: string;
+  actorId: string;
+  commentText: string;
+  matchedKeyword: string;
+  publicReplyStatus: string;
+  dmStatus: string;
+  createdAt: string;
+}
 import { PlatformIcon } from "@/components/platform-icon";
 import { getFirebaseAuth } from "@/lib/firebase-client";
 
@@ -64,6 +80,10 @@ export function InstagramAutoDmView() {
   const [igHandle, setIgHandle] = useState("");
   const [webhookUrl, setWebhookUrl] = useState("http://localhost:3000/api/meta/webhook");
   const [notice, setNotice] = useState<string | null>(null);
+  const [igTab, setIgTab] = useState<IgTab>("campaigns");
+  const [deliveries, setDeliveries] = useState<IgDelivery[]>([]);
+  const [sampleComment, setSampleComment] = useState("PRICE please! Send link");
+  const [sampleFollows, setSampleFollows] = useState(true);
 
   // Builder modal state
   const [modalOpen, setModalOpen] = useState(false);
@@ -104,6 +124,13 @@ export function InstagramAutoDmView() {
       setIgHandle(data.instagramHandle ?? "");
       if (data.campaigns && data.campaigns.length > 0) {
         setCampaigns(data.campaigns);
+      }
+      const actRes = await fetch("/api/instagram/activity", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (actRes.ok) {
+        const actData = (await actRes.json()) as { deliveries?: IgDelivery[] };
+        if (actData.deliveries) setDeliveries(actData.deliveries);
       }
     } catch {
       // Keep starter preview available
@@ -194,6 +221,40 @@ export function InstagramAutoDmView() {
     }
   }
 
+  function handleExportActivityCsv() {
+    const header = "Time,Campaign,User,Comment,Keyword,PublicReply,DMStatus";
+    const rows = deliveries.map((d) =>
+      [
+        d.createdAt,
+        d.campaignName,
+        d.actorId,
+        d.commentText,
+        d.matchedKeyword,
+        d.publicReplyStatus,
+        d.dmStatus,
+      ]
+        .map((v) => `"${String(v).replace(/"/g, '""')}"`)
+        .join(",")
+    );
+    const blob = new Blob([[header, ...rows].join("\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "instagram-autodm-activity.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  const matchedPreview = campaigns.find((c) => {
+    if (!c.active) return false;
+    if (c.matchMode === "any_comment") return true;
+    const lower = sampleComment.trim().toLowerCase();
+    if (c.matchMode === "exact") {
+      return c.keywords.some((k) => lower === k.toLowerCase());
+    }
+    return c.keywords.some((k) => lower.includes(k.toLowerCase()));
+  });
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -272,7 +333,35 @@ export function InstagramAutoDmView() {
         </div>
       )}
 
+      {/* Underline Tabs: Campaigns | Delivery Activity | Test Comment */}
+      <div className="flex flex-wrap items-center gap-6 border-b border-black/[0.08]">
+        {[
+          { id: "campaigns" as const, label: "Campaigns", icon: MessageSquareHeart },
+          { id: "activity" as const, label: "Delivery Activity", icon: Activity },
+          { id: "tester" as const, label: "Test Comment", icon: FlaskConical },
+        ].map((tab) => {
+          const Icon = tab.icon;
+          const active = igTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setIgTab(tab.id)}
+              className={`-mb-px inline-flex items-center gap-2 border-b-2 pb-3 text-[13px] font-medium transition-colors ${
+                active
+                  ? "border-[#2563eb] text-[#2563eb]"
+                  : "border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+              }`}
+            >
+              <Icon className="h-4 w-4" strokeWidth={1.75} />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
       {/* Campaigns Grid */}
+      {igTab === "campaigns" && (
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {campaigns.map((camp) => (
           <div
@@ -368,6 +457,112 @@ export function InstagramAutoDmView() {
           </div>
         ))}
       </div>
+      )}
+
+      {/* Delivery Activity Log + CSV Export (adapted from auto-dm-main) */}
+      {igTab === "activity" && (
+        <div className="rounded-xl border border-black/[0.08] bg-white p-5">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-[15px] font-semibold text-[var(--text-primary)]">
+                Comment-to-DM Activity ({deliveries.length})
+              </h3>
+              <p className="text-[12px] text-[var(--text-muted)]">
+                Tracks every matched Instagram comment, public reply variant, and DM status.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleExportActivityCsv}
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-black/[0.1] bg-white px-3 text-[12px] font-medium text-slate-800 hover:bg-slate-50"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>Export CSV</span>
+            </button>
+          </div>
+
+          {deliveries.length === 0 ? (
+            <p className="py-6 text-center text-[12.5px] text-[var(--text-muted)]">
+              No Instagram Comment-to-DM deliveries recorded yet. Connect Instagram and receive a comment to see live logs.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[640px] text-left text-[12.5px]">
+                <thead className="border-b border-black/[0.06] text-[11.5px] font-medium text-[var(--text-muted)]">
+                  <tr>
+                    <th className="py-2.5 pr-3">Campaign</th>
+                    <th className="py-2.5 pr-3">Comment</th>
+                    <th className="py-2.5 pr-3">Public Reply</th>
+                    <th className="py-2.5">DM Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-black/[0.05]">
+                  {deliveries.map((d) => (
+                    <tr key={d.id}>
+                      <td className="py-2.5 pr-3 font-medium text-[var(--text-primary)]">
+                        {d.campaignName}
+                      </td>
+                      <td className="py-2.5 pr-3 text-[var(--text-secondary)]">{d.commentText}</td>
+                      <td className="py-2.5 pr-3 font-mono text-[11.5px]">{d.publicReplyStatus}</td>
+                      <td className="py-2.5 font-mono text-[11.5px]">{d.dmStatus}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Test Comment Dry-Run (adapted from auto-dm-main) */}
+      {igTab === "tester" && (
+        <div className="max-w-2xl space-y-4 rounded-xl border border-black/[0.08] bg-white p-5">
+          <div>
+            <h3 className="text-[15px] font-semibold text-[var(--text-primary)]">
+              Test Comment-to-DM Trigger
+            </h3>
+            <p className="text-[12px] text-[var(--text-muted)]">
+              Preview which campaign matches, what public reply variant runs, and how Follow Gate behaves.
+            </p>
+          </div>
+          <input
+            id="ig-test-comment"
+            value={sampleComment}
+            onChange={(e) => setSampleComment(e.target.value)}
+            placeholder="Type a sample Reel comment..."
+            className="h-9 w-full rounded-lg border border-black/[0.1] px-3 text-[13px] outline-none focus:border-[#2563eb]"
+          />
+          <label className="flex items-center gap-2 text-[12.5px] text-[var(--text-secondary)]">
+            <input
+              type="checkbox"
+              checked={sampleFollows}
+              onChange={(e) => setSampleFollows(e.target.checked)}
+              className="accent-[#2563eb]"
+            />
+            <span>Commenter follows your Instagram account</span>
+          </label>
+
+          {matchedPreview ? (
+            <div className="space-y-2 rounded-lg border border-emerald-200 bg-emerald-50/75 p-4 text-[12.5px] text-emerald-950">
+              <div className="font-semibold">Matched campaign: {matchedPreview.name}</div>
+              <div>
+                <strong>Public reply:</strong>{" "}
+                {matchedPreview.publicReplyVariants[0] ?? "Sent details to your DM!"}
+              </div>
+              <div>
+                <strong>DM sent:</strong>{" "}
+                {matchedPreview.requireFollowGate && !sampleFollows
+                  ? `[Follow Gate] ${matchedPreview.followGatePrompt}`
+                  : matchedPreview.dmText}
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-lg border border-black/[0.08] bg-slate-50 p-4 text-[12.5px] text-[var(--text-muted)]">
+              No active Auto-DM campaign matched that comment.
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Create Auto-DM Modal */}
       {modalOpen && (
